@@ -37,12 +37,15 @@ jobs:
           cache: 'pnpm'
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      # The same three suites nightly.yml and weekly.yml run, so a pull request
-      # executes the tests it touches instead of waiting for the nightly run.
-      - name: Test packages/core
-        run: pnpm --filter @eoffice/core test
-      - name: Test packages/server
-        run: pnpm --filter @eoffice/server test
+      # The root vitest config covers src/__tests__, tests/unit and the core
+      # and server packages (57 files). Running the per-package suites alone
+      # would skip src/__tests__ and tests/unit entirely - the app stores, the
+      # shared config, the performance checks and the browser tests - so a
+      # pull request touching src/ would still have no tests run against it.
+      - name: Test (root suite)
+        run: pnpm test
+      # ebot-client is the one package the root config does not include, so it
+      # keeps its own step.
       - name: Test packages/ebot-client
         run: pnpm --filter @eoffice/ebot-client test
 

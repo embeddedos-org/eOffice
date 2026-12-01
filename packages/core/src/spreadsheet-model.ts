@@ -418,7 +418,7 @@ export class SpreadsheetModel {
         const trueBranch = parts[1].trim();
         const falseBranch = parts[2].trim();
         const branch = condition ? trueBranch : falseBranch;
-        return this.resolveValue(branch, sheetId);
+        return this.evalExpression(branch, sheetId);
       }
       case 'CONCATENATE': {
         const parts = this.splitTopLevelCommas(argsStr);
@@ -804,14 +804,14 @@ export class SpreadsheetModel {
       case 'IFERROR': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 2) return '#ERROR!';
-        const val = this.resolveValue(parts[0].trim(), sheetId);
+        const val = this.evalExpression(parts[0].trim(), sheetId);
         // Only the error values this model writes count as errors. Text
         // that merely starts with "#" ("#1 pick", "#hashtag") is a value.
         const isError =
           typeof val === 'string' &&
           /^#(?:ERROR!|REF!|N\/A|VALUE!|DIV\/0!|CIRCULAR!)$/.test(val);
         if (isError) {
-          return this.resolveValue(parts[1].trim(), sheetId);
+          return this.evalExpression(parts[1].trim(), sheetId);
         }
         return val;
       }

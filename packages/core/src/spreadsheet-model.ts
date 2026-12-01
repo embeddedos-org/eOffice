@@ -1151,11 +1151,11 @@ export class SpreadsheetModel {
     for (const op of operators) {
       const idx = condition.indexOf(op);
       if (idx !== -1) {
-        const left = this.resolveValue(
+        const left = this.evalSimpleExpression(
           condition.slice(0, idx).trim(),
           sheetId,
         );
-        const right = this.resolveValue(
+        const right = this.evalSimpleExpression(
           condition.slice(idx + op.length).trim(),
           sheetId,
         );

@@ -600,6 +600,7 @@ export class SpreadsheetModel {
         if (parts.length < 1) return '#ERROR!';
         const text = String(this.resolveValue(parts[0].trim(), sheetId));
         const numChars = parts.length > 1 ? Number(this.resolveValue(parts[1].trim(), sheetId)) : 1;
+        if (isNaN(numChars) || numChars < 0) return '#VALUE!';
         return text.substring(0, numChars);
       }
       case 'RIGHT': {
@@ -607,6 +608,7 @@ export class SpreadsheetModel {
         if (parts.length < 1) return '#ERROR!';
         const text = String(this.resolveValue(parts[0].trim(), sheetId));
         const numChars = parts.length > 1 ? Number(this.resolveValue(parts[1].trim(), sheetId)) : 1;
+        if (isNaN(numChars) || numChars < 0) return '#VALUE!';
         return text.substring(text.length - numChars);
       }
       case 'MID': {
@@ -615,6 +617,7 @@ export class SpreadsheetModel {
         const text = String(this.resolveValue(parts[0].trim(), sheetId));
         const startPos = Number(this.resolveValue(parts[1].trim(), sheetId));
         const numChars = Number(this.resolveValue(parts[2].trim(), sheetId));
+        if (isNaN(numChars) || numChars < 0) return '#VALUE!';
         return text.substring(startPos - 1, startPos - 1 + numChars);
       }
       case 'LEN': {

@@ -1014,14 +1014,26 @@ export class SpreadsheetModel {
     return cells;
   }
 
+  /**
+   * Split function arguments at the commas outside parentheses and outside
+   * "..." or '...' strings, so =SUBSTITUTE(A1,",",";") gets three arguments.
+   */
   private splitTopLevelCommas(str: string): string[] {
     const parts: string[] = [];
     let depth = 0;
+    let quote = '';
     let current = '';
     for (const ch of str) {
-      if (ch === '(') depth++;
-      else if (ch === ')') depth--;
-      if (ch === ',' && depth === 0) {
+      if (quote) {
+        if (ch === quote) quote = '';
+      } else if (ch === '"' || ch === "'") {
+        quote = ch;
+      } else if (ch === '(') {
+        depth++;
+      } else if (ch === ')') {
+        depth--;
+      }
+      if (ch === ',' && depth === 0 && !quote) {
         parts.push(current);
         current = '';
       } else {

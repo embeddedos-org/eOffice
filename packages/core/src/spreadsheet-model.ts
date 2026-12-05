@@ -776,6 +776,9 @@ export class SpreadsheetModel {
         const text = String(this.resolveValue(parts[0].trim(), sheetId));
         const oldText = String(this.resolveValue(parts[1].trim(), sheetId));
         const newText = String(this.resolveValue(parts[2].trim(), sheetId));
+        // An empty old_text matches nothing; split('') would put newText
+        // between every character.
+        if (oldText === '') return text;
         return text.split(oldText).join(newText);
       }
       case 'FIND':

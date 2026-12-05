@@ -785,6 +785,7 @@ export class SpreadsheetModel {
         const findText = String(this.resolveValue(parts[0].trim(), sheetId));
         const withinText = String(this.resolveValue(parts[1].trim(), sheetId));
         const startNum = parts.length > 2 ? Number(this.resolveValue(parts[2].trim(), sheetId)) - 1 : 0;
+        if (startNum < 0) return '#VALUE!';
         const pos = name === 'FIND'
           ? withinText.indexOf(findText, startNum)
           : withinText.toLowerCase().indexOf(findText.toLowerCase(), startNum);

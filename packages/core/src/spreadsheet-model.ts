@@ -641,7 +641,7 @@ export class SpreadsheetModel {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 1) return '#ERROR!';
         const text = String(this.resolveValue(parts[0].trim(), sheetId));
-        return text.replace(/\w\S*/g, (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
+        return text.replace(/[a-zA-Z]+/g, (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
       }
       case 'NOW': return Date.now();
       case 'TODAY': {

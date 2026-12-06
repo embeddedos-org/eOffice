@@ -21,6 +21,13 @@ export default defineConfig({
       'e2e/**',
       '**/*.spec.ts',
       '**/*.e2e.ts',
+      // The load test asserts wall-clock latency (p95 < 500ms). Run inside this
+      // suite it competes with 68 other test files for CPU and measures the
+      // contention rather than the server: it passes 5/5 alone at p95 345-381ms
+      // and fails 3/3 here at 8.6s, 11.6s and 14.6s. It is NOT skipped — it runs
+      // in its own step via `pnpm test:load` (vitest.load.config.ts), with file
+      // parallelism off, and still blocks CI. See the Test job in ci.yml.
+      '**/__tests__/integration/load-test.test.ts',
     ],
     include: [
       'src/__tests__/**/*.test.ts',

@@ -44,6 +44,12 @@ jobs:
       # pull request touching src/ would still have no tests run against it.
       - name: Test (root suite)
         run: pnpm test
+      # The load test asserts wall-clock latency, so it runs alone rather than
+      # alongside the other 68 files: under that contention it measures the CPU
+      # scheduler, not the server (measured 8.6s / 11.6s / 14.6s in-suite versus
+      # p95 345-381ms alone). Same test, same thresholds, still blocking.
+      - name: Test (load, run unloaded)
+        run: pnpm test:load
       # ebot-client is the one package the root config does not include, so it
       # keeps its own step.
       - name: Test packages/ebot-client

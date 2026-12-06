@@ -418,7 +418,7 @@ export class SpreadsheetModel {
         const trueBranch = parts[1].trim();
         const falseBranch = parts[2].trim();
         const branch = condition ? trueBranch : falseBranch;
-        return this.resolveValue(branch, sheetId);
+        return this.evalExpression(branch, sheetId);
       }
       case 'CONCATENATE': {
         const parts = this.splitTopLevelCommas(argsStr);
@@ -599,22 +599,29 @@ export class SpreadsheetModel {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 1) return '#ERROR!';
         const text = String(this.resolveValue(parts[0].trim(), sheetId));
-        const numChars = parts.length > 1 ? Number(this.resolveValue(parts[1].trim(), sheetId)) : 1;
-        return text.substring(0, numChars);
+        const rawCount = parts.length > 1 ? this.resolveValue(parts[1].trim(), sheetId) : 1;
+        const countError = this.charCountError(rawCount);
+        if (countError !== null) return countError;
+        return text.substring(0, Number(rawCount));
       }
       case 'RIGHT': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 1) return '#ERROR!';
         const text = String(this.resolveValue(parts[0].trim(), sheetId));
-        const numChars = parts.length > 1 ? Number(this.resolveValue(parts[1].trim(), sheetId)) : 1;
-        return text.substring(text.length - numChars);
+        const rawCount = parts.length > 1 ? this.resolveValue(parts[1].trim(), sheetId) : 1;
+        const countError = this.charCountError(rawCount);
+        if (countError !== null) return countError;
+        return text.substring(text.length - Number(rawCount));
       }
       case 'MID': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 3) return '#ERROR!';
         const text = String(this.resolveValue(parts[0].trim(), sheetId));
         const startPos = Number(this.resolveValue(parts[1].trim(), sheetId));
-        const numChars = Number(this.resolveValue(parts[2].trim(), sheetId));
+        const rawCount = this.resolveValue(parts[2].trim(), sheetId);
+        const countError = this.charCountError(rawCount);
+        if (countError !== null) return countError;
+        const numChars = Number(rawCount);
         return text.substring(startPos - 1, startPos - 1 + numChars);
       }
       case 'LEN': {
@@ -641,7 +648,10 @@ export class SpreadsheetModel {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 1) return '#ERROR!';
         const text = String(this.resolveValue(parts[0].trim(), sheetId));
-        return text.replace(/\w\S*/g, (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
+        // \p{L} (Unicode letter) rather than [a-zA-Z]: an ASCII-only class splits
+        // "nino"-style words at their accented letter, so PROPER("nino") with a tilde
+        // would return "NinO". The /u flag is required for \p{...} to be a property escape.
+        return text.replace(/\p{L}+/gu, (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
       }
       case 'NOW': return Date.now();
       case 'TODAY': {
@@ -776,6 +786,9 @@ export class SpreadsheetModel {
         const text = String(this.resolveValue(parts[0].trim(), sheetId));
         const oldText = String(this.resolveValue(parts[1].trim(), sheetId));
         const newText = String(this.resolveValue(parts[2].trim(), sheetId));
+        // An empty old_text matches nothing; split('') would put newText
+        // between every character.
+        if (oldText === '') return text;
         return text.split(oldText).join(newText);
       }
       case 'FIND':
@@ -785,6 +798,10 @@ export class SpreadsheetModel {
         const findText = String(this.resolveValue(parts[0].trim(), sheetId));
         const withinText = String(this.resolveValue(parts[1].trim(), sheetId));
         const startNum = parts.length > 2 ? Number(this.resolveValue(parts[2].trim(), sheetId)) - 1 : 0;
+        // Number('abc') is NaN, and NaN < 0 is false, so a nonnumeric start_num
+        // would reach indexOf, which coerces it to 0 and reports a match.
+        // Infinity is rejected here too rather than left to indexOf's -1.
+        if (!Number.isFinite(startNum) || startNum < 0) return '#VALUE!';
         const pos = name === 'FIND'
           ? withinText.indexOf(findText, startNum)
           : withinText.toLowerCase().indexOf(findText.toLowerCase(), startNum);
@@ -804,14 +821,9 @@ export class SpreadsheetModel {
       case 'IFERROR': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 2) return '#ERROR!';
-        const val = this.resolveValue(parts[0].trim(), sheetId);
-        // Only the error values this model writes count as errors. Text
-        // that merely starts with "#" ("#1 pick", "#hashtag") is a value.
-        const isError =
-          typeof val === 'string' &&
-          /^#(?:ERROR!|REF!|N\/A|VALUE!|DIV\/0!|CIRCULAR!)$/.test(val);
-        if (isError) {
-          return this.resolveValue(parts[1].trim(), sheetId);
+        const val = this.evalExpression(parts[0].trim(), sheetId);
+        if (this.isErrorValue(val)) {
+          return this.evalExpression(parts[1].trim(), sheetId);
         }
         return val;
       }
@@ -870,6 +882,34 @@ export class SpreadsheetModel {
           ? Math.floor(magnitude)
           : Math.round(magnitude);
     return Math.sign(num) * shift(rounded, -places);
+  }
+
+  /**
+   * True for the error values this model writes, so a caller can hand an
+   * error straight back instead of coercing it. Text that merely starts with
+   * "#" ("#1 pick", "#hashtag") is an ordinary value, not an error.
+   */
+  private isErrorValue(value: unknown): value is string {
+    return (
+      typeof value === 'string' &&
+      /^#(?:ERROR!|REF!|N\/A|VALUE!|DIV\/0!|CIRCULAR!)$/.test(value)
+    );
+  }
+
+  /**
+   * Validates a character-count argument for LEFT, RIGHT and MID.
+   *
+   * Returns the error to report, or null when the count is usable. An error
+   * passed in from a referenced cell is returned unchanged rather than
+   * flattened to #VALUE!, so the original cause survives. Non-finite counts
+   * are rejected: Infinity is not NaN and is not negative, so it reached
+   * substring() and produced text for an argument that is not a count.
+   */
+  private charCountError(resolved: string | number): string | null {
+    if (this.isErrorValue(resolved)) return resolved;
+    const n = Number(resolved);
+    if (!Number.isFinite(n) || n < 0) return '#VALUE!';
+    return null;
   }
 
   /**
@@ -1015,14 +1055,26 @@ export class SpreadsheetModel {
     return cells;
   }
 
+  /**
+   * Split function arguments at the commas outside parentheses and outside
+   * "..." or '...' strings, so =SUBSTITUTE(A1,",",";") gets three arguments.
+   */
   private splitTopLevelCommas(str: string): string[] {
     const parts: string[] = [];
     let depth = 0;
+    let quote = '';
     let current = '';
     for (const ch of str) {
-      if (ch === '(') depth++;
-      else if (ch === ')') depth--;
-      if (ch === ',' && depth === 0) {
+      if (quote) {
+        if (ch === quote) quote = '';
+      } else if (ch === '"' || ch === "'") {
+        quote = ch;
+      } else if (ch === '(') {
+        depth++;
+      } else if (ch === ')') {
+        depth--;
+      }
+      if (ch === ',' && depth === 0 && !quote) {
         parts.push(current);
         current = '';
       } else {
@@ -1152,11 +1204,11 @@ export class SpreadsheetModel {
     for (const op of operators) {
       const idx = condition.indexOf(op);
       if (idx !== -1) {
-        const left = this.resolveValue(
+        const left = this.evalSimpleExpression(
           condition.slice(0, idx).trim(),
           sheetId,
         );
-        const right = this.resolveValue(
+        const right = this.evalSimpleExpression(
           condition.slice(idx + op.length).trim(),
           sheetId,
         );

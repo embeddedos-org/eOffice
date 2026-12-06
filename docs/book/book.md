@@ -480,6 +480,32 @@ interface CellFormat {
 | Date/Time     | NOW, TODAY, YEAR, MONTH, DAY                     |
 | Financial     | PMT, FV, PV, RATE, NPV                          |
 
+#### Text Function Argument Errors
+
+`LEFT`, `RIGHT` and `MID` validate their character-count argument and
+`FIND`/`SEARCH` validate `start_num`, so an invalid argument produces an error
+value rather than a plausible-looking string:
+
+| Formula                      | Result    | Why                                  |
+|------------------------------|-----------|--------------------------------------|
+| `=LEFT("hello",-1)`          | `#VALUE!` | Count is negative                    |
+| `=RIGHT("hello","x")`        | `#VALUE!` | Count is not a number                |
+| `=MID("hello",1,1e999)`      | `#VALUE!` | Count is not finite                  |
+| `=LEFT("hello",100)`         | `hello`   | A count past the end is valid        |
+| `=LEFT("hello",0)`           | *(empty)* | Zero is a valid count                |
+| `=FIND("a","abc",0)`         | `#VALUE!` | `start_num` must be 1 or greater     |
+| `=FIND("a","abc","x")`       | `#VALUE!` | `start_num` is not a number          |
+
+If the character count comes from a cell that is itself an error, that error is
+passed through unchanged rather than replaced with `#VALUE!`. Given `A1` of
+`=1/0`, the formula `=LEFT("hello",A1)` returns `#ERROR!`, not `#VALUE!`, so
+the original cause stays visible.
+
+> Note: an error value stored in a cell is still read as ordinary text by
+> functions that reference it, so `=LEN(A1)` where `A1` is `#VALUE!` returns
+> `7` rather than propagating the error. Error propagation through cell
+> references is tracked separately.
+
 ### Combining Function Calls with Arithmetic
 
 A function call is an ordinary operand: it can be combined with `+`, `-`, `*`

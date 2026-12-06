@@ -641,7 +641,10 @@ export class SpreadsheetModel {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 1) return '#ERROR!';
         const text = String(this.resolveValue(parts[0].trim(), sheetId));
-        return text.replace(/[a-zA-Z]+/g, (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
+        // \p{L} (Unicode letter) rather than [a-zA-Z]: an ASCII-only class splits
+        // "nino"-style words at their accented letter, so PROPER("nino") with a tilde
+        // would return "NinO". The /u flag is required for \p{...} to be a property escape.
+        return text.replace(/\p{L}+/gu, (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase());
       }
       case 'NOW': return Date.now();
       case 'TODAY': {

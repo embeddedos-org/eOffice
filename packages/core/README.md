@@ -30,3 +30,25 @@ Other behaviour:
 
 Every row above has a matching assertion in
 `src/__tests__/spreadsheet-date.test.ts`.
+
+### `PROPER(text)`
+
+Capitalises the first letter of **every run of letters** and lowercases the
+rest, which matches Excel and Google Sheets. A word boundary is any character
+that is not a letter — a hyphen, apostrophe or digit all start a new word:
+
+| Formula                   | Result          | Why                                      |
+|---------------------------|-----------------|------------------------------------------|
+| `=PROPER("foo bar")`      | `Foo Bar`       | Space separates words                    |
+| `=PROPER("hello-world")`  | `Hello-World`   | A hyphen starts a new word               |
+| `=PROPER("it's a test")`  | `It'S A Test`   | An apostrophe starts a new word          |
+| `=PROPER("abc123def")`    | `Abc123Def`     | A digit starts a new word                |
+| `=PROPER("ALL CAPS")`     | `All Caps`      | Letters after the first are lowercased   |
+| `=PROPER("niño caféine")`  | `Niño Caféine`   | An accented letter stays inside its word |
+| `=PROPER("école normale")` | `École Normale` | A word may begin with a non-ASCII letter |
+
+The letter test is Unicode-aware (`\p{L}`), not ASCII-only. An ASCII-only test
+would treat an accented letter as a boundary and return `NiñO` or `CaféIne`.
+
+Every row above has a matching assertion in
+`src/__tests__/spreadsheet-proper-hyphen.test.ts`.

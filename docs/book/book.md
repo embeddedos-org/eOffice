@@ -480,6 +480,94 @@ interface CellFormat {
 | Date/Time     | NOW, TODAY, YEAR, MONTH, DAY                     |
 | Financial     | PMT, FV, PV, RATE, NPV                          |
 
+#### Text Function Argument Errors
+
+`LEFT`, `RIGHT` and `MID` validate their character-count argument and
+`FIND`/`SEARCH` validate `start_num`, so an invalid argument produces an error
+value rather than a plausible-looking string:
+
+| Formula                      | Result    | Why                                  |
+|------------------------------|-----------|--------------------------------------|
+| `=LEFT("hello",-1)`          | `#VALUE!` | Count is negative                    |
+| `=RIGHT("hello","x")`        | `#VALUE!` | Count is not a number                |
+| `=MID("hello",1,1e999)`      | `#VALUE!` | Count is not finite                  |
+| `=LEFT("hello",100)`         | `hello`   | A count past the end is valid        |
+| `=LEFT("hello",0)`           | *(empty)* | Zero is a valid count                |
+| `=FIND("a","abc",0)`         | `#VALUE!` | `start_num` must be 1 or greater     |
+| `=FIND("a","abc","x")`       | `#VALUE!` | `start_num` is not a number          |
+
+If the character count comes from a cell that is itself an error, that error is
+passed through unchanged rather than replaced with `#VALUE!`. Given `A1` of
+`=1/0`, the formula `=LEFT("hello",A1)` returns `#ERROR!`, not `#VALUE!`, so
+the original cause stays visible.
+
+> Note: an error value stored in a cell is still read as ordinary text by
+> functions that reference it, so `=LEN(A1)` where `A1` is `#VALUE!` returns
+> `7` rather than propagating the error. Error propagation through cell
+> references is tracked separately.
+
+### Combining Function Calls with Arithmetic
+
+A function call is an ordinary operand: it can be combined with `+`, `-`, `*`
+and `/`, on either side of the operator, and mixed with cell references and
+literals.
+
+| Formula                            | Meaning                              |
+|------------------------------------|--------------------------------------|
+| `=SUM(A1:A2)+SUM(B1:B2)`           | Two calls added                      |
+| `=MAX(A1:B2)-MIN(A1:B2)`           | The range's spread                   |
+| `=SUM(A1:A2)*2`, `=2*SUM(A1:A2)`   | A call on either side of an operator |
+| `=A1+SUM(B1:B2)`                   | A cell reference and a call          |
+| `=IF(A1>0, 5, 0)+1`                | Arithmetic on an `IF` result         |
+| `=MAX(SUM(A1:A2), 5)*2`            | A call nested inside another call    |
+| `=NOW()+1`, `=SUM()+1`             | Calls that take no arguments         |
+
+Precedence follows the usual rules: `*` and `/` bind more tightly than `+` and
+`-`, and operators at the same level are applied left to right. Operators and
+parentheses **inside** a call's arguments belong to that call, so
+`=CONCATENATE("a+b", "-c")` is one call, not a subtraction, and the same is
+true of operators inside quoted text such as `=LEN("a)")*2`.
+
+### Grouping with Parentheses
+
+Parentheses group a sub-expression and are evaluated first, so they override
+the usual precedence:
+
+| Formula             | Result | Without the parentheses |
+|---------------------|--------|-------------------------|
+| `=2*(3+4)`          | `14`   | `2*3+4` would be `10`   |
+| `=(1+2)*(3+4)`      | `21`   |                         |
+| `=(2+3)*(4-1)/3`    | `5`    |                         |
+| `=-(2+3)`           | `-5`   | A sign applies to the whole group |
+| `=10/-(2+3)`        | `-2`   |                         |
+
+An unbalanced or empty group is not a number: `=2*(3+4` and `=2*()` both give
+`#ERROR!`. Parentheses inside quoted text are text, so `=LEN("a)")*2` is `4`.
+
+### Counting Cells
+
+`COUNTA` counts cells that hold something. A cell holding a **formula** counts
+even when that formula returns an empty string: a formula cell is not the same
+as a cell that is missing, has had its contents deleted, or only carries
+formatting.
+
+| Cell contents                 | Counted by `COUNTA`? |
+|-------------------------------|----------------------|
+| A number or text, including `0` | Yes                |
+| A formula returning `""`      | Yes                  |
+| Never filled in               | No                   |
+| Contents deleted              | No                   |
+| Only formatted (bold, colour) | No                   |
+
+### Recalculation on Load
+
+Opening a saved workbook **recalculates every formula** rather than showing the
+value cached when the file was saved. A cached value is only correct for the
+inputs and the engine version it was written with, so a workbook saved before
+an input changed — or before a formula bug was fixed — would otherwise keep
+showing the old number on screen and in CSV and XLS exports, with nothing to
+indicate it was stale.
+
 ---
 
 ## 3.3 eSlides — Presentation Builder
@@ -714,6 +802,26 @@ organizational features.
 |---------------------|-----------------------------------------------|
 | Search Files        | Natural-language file search across all files  |
 | Summarize Documents | Generate summaries of uploaded documents       |
+
+### Folder Moves and Renames
+
+A file's `path` is always derived from where it sits in the tree: a file at the
+root is `/name`, and a file inside a folder is `<folder path>/<name>`.
+
+- **Renaming or moving a folder rewrites the paths of everything inside it**,
+  to any depth. Renaming `/docs` to `/papers` leaves `/papers/notes.txt` and
+  `/papers/2026/report.txt`, and each descendant's modification time is
+  updated along with its path.
+- **A folder cannot be moved into itself or into one of its own subfolders.**
+  Such a move is rejected and the tree is left untouched, rather than
+  detaching the folder and its contents from the root.
+- **`DriveModel.fromJSON()` re-derives every path from the tree.** Drives saved
+  by an older version can contain paths left stale by a folder rename or move;
+  `@eoffice/core` normalises them on load instead of leaving them wrong until
+  that folder is touched again. A file whose parent no longer exists is treated
+  as a root file. The eDrive client does not use `DriveModel`: `useDrive` maps
+  each server record with `mapServerFile`, which keeps the `filePath` the
+  server returned.
 
 ---
 

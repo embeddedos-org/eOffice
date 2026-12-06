@@ -4,7 +4,9 @@ on:
   push:
     branches: [master, main, develop]
   pull_request:
-    branches: [master, main]
+    # Matches the push filter above: a pull request into develop must run the
+    # same gate as a push to it, or the test job never starts for those PRs.
+    branches: [master, main, develop]
 
 jobs:
   lint-and-type-check:

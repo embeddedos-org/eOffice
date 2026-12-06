@@ -74,11 +74,19 @@ cd desktop && npm install && npm start   # run the Electron app
 ## Test
 
 ```bash
-pnpm test        # Vitest unit tests
+pnpm test        # Vitest unit tests (excludes the load test, see below)
+pnpm test:load   # Load/latency checks, run alone so timings are meaningful
 pnpm test:e2e    # Playwright end-to-end tests
 pnpm lint        # ESLint
 pnpm type-check  # tsc --noEmit
 ```
+
+`pnpm test` and `pnpm test:load` together are what CI runs, and both block a
+pull request. They are separate because the load suite asserts wall-clock
+latency: run alongside the other 68 test files it measures CPU contention
+rather than the server, and fails even when the handlers are correct. Run both
+before pushing.
+
 
 ## Docs
 

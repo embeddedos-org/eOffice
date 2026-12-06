@@ -946,7 +946,12 @@ export class SpreadsheetModel {
     }
     if (strCriteria.includes('*') || strCriteria.includes('?')) {
       const escaped = strCriteria.replace(/([.+^${}()|[\]\\])/g, '\\$1');
-      const regex = new RegExp('^' + escaped.replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'i');
+      // dotAll ('s'): a cell can hold an embedded line break, and the spreadsheet
+      // wildcards mean "any character" / "any sequence" with no newline exception.
+      // Without it `.` and `.*` stop at a line terminator, so =COUNTIF(A1:A2,"a*")
+      // would skip a cell containing "a\nb". Escaping above is unaffected: a literal
+      // dot in the criteria is already \. by this point.
+      const regex = new RegExp('^' + escaped.replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'is');
       return regex.test(strValue);
     }
     return strValue.toLowerCase() === strCriteria.toLowerCase();

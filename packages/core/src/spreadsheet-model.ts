@@ -599,25 +599,29 @@ export class SpreadsheetModel {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 1) return '#ERROR!';
         const text = String(this.resolveValue(parts[0].trim(), sheetId));
-        const numChars = parts.length > 1 ? Number(this.resolveValue(parts[1].trim(), sheetId)) : 1;
-        if (isNaN(numChars) || numChars < 0) return '#VALUE!';
-        return text.substring(0, numChars);
+        const rawCount = parts.length > 1 ? this.resolveValue(parts[1].trim(), sheetId) : 1;
+        const countError = this.charCountError(rawCount);
+        if (countError !== null) return countError;
+        return text.substring(0, Number(rawCount));
       }
       case 'RIGHT': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 1) return '#ERROR!';
         const text = String(this.resolveValue(parts[0].trim(), sheetId));
-        const numChars = parts.length > 1 ? Number(this.resolveValue(parts[1].trim(), sheetId)) : 1;
-        if (isNaN(numChars) || numChars < 0) return '#VALUE!';
-        return text.substring(text.length - numChars);
+        const rawCount = parts.length > 1 ? this.resolveValue(parts[1].trim(), sheetId) : 1;
+        const countError = this.charCountError(rawCount);
+        if (countError !== null) return countError;
+        return text.substring(text.length - Number(rawCount));
       }
       case 'MID': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 3) return '#ERROR!';
         const text = String(this.resolveValue(parts[0].trim(), sheetId));
         const startPos = Number(this.resolveValue(parts[1].trim(), sheetId));
-        const numChars = Number(this.resolveValue(parts[2].trim(), sheetId));
-        if (isNaN(numChars) || numChars < 0) return '#VALUE!';
+        const rawCount = this.resolveValue(parts[2].trim(), sheetId);
+        const countError = this.charCountError(rawCount);
+        if (countError !== null) return countError;
+        const numChars = Number(rawCount);
         return text.substring(startPos - 1, startPos - 1 + numChars);
       }
       case 'LEN': {
@@ -815,12 +819,7 @@ export class SpreadsheetModel {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 2) return '#ERROR!';
         const val = this.evalExpression(parts[0].trim(), sheetId);
-        // Only the error values this model writes count as errors. Text
-        // that merely starts with "#" ("#1 pick", "#hashtag") is a value.
-        const isError =
-          typeof val === 'string' &&
-          /^#(?:ERROR!|REF!|N\/A|VALUE!|DIV\/0!|CIRCULAR!)$/.test(val);
-        if (isError) {
+        if (this.isErrorValue(val)) {
           return this.evalExpression(parts[1].trim(), sheetId);
         }
         return val;
@@ -880,6 +879,34 @@ export class SpreadsheetModel {
           ? Math.floor(magnitude)
           : Math.round(magnitude);
     return Math.sign(num) * shift(rounded, -places);
+  }
+
+  /**
+   * True for the error values this model writes, so a caller can hand an
+   * error straight back instead of coercing it. Text that merely starts with
+   * "#" ("#1 pick", "#hashtag") is an ordinary value, not an error.
+   */
+  private isErrorValue(value: unknown): value is string {
+    return (
+      typeof value === 'string' &&
+      /^#(?:ERROR!|REF!|N\/A|VALUE!|DIV\/0!|CIRCULAR!)$/.test(value)
+    );
+  }
+
+  /**
+   * Validates a character-count argument for LEFT, RIGHT and MID.
+   *
+   * Returns the error to report, or null when the count is usable. An error
+   * passed in from a referenced cell is returned unchanged rather than
+   * flattened to #VALUE!, so the original cause survives. Non-finite counts
+   * are rejected: Infinity is not NaN and is not negative, so it reached
+   * substring() and produced text for an argument that is not a count.
+   */
+  private charCountError(resolved: string | number): string | null {
+    if (this.isErrorValue(resolved)) return resolved;
+    const n = Number(resolved);
+    if (!Number.isFinite(n) || n < 0) return '#VALUE!';
+    return null;
   }
 
   /**

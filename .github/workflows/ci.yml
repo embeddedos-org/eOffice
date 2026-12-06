@@ -4,7 +4,9 @@ on:
   push:
     branches: [master, main, develop]
   pull_request:
-    branches: [master, main]
+    # Matches the push filter above: a pull request into develop must run the
+    # same gate as a push to it, or the test job never starts for those PRs.
+    branches: [master, main, develop]
 
 jobs:
   lint-and-type-check:
@@ -24,10 +26,41 @@ jobs:
       - name: Lint
         run: pnpm exec eslint src --ext .ts,.tsx --report-unused-disable-directives
 
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    needs: lint-and-type-check
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'pnpm'
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      # The root vitest config covers src/__tests__, tests/unit and the core
+      # and server packages (57 files). Running the per-package suites alone
+      # would skip src/__tests__ and tests/unit entirely - the app stores, the
+      # shared config, the performance checks and the browser tests - so a
+      # pull request touching src/ would still have no tests run against it.
+      - name: Test (root suite)
+        run: pnpm test
+      # The load test asserts wall-clock latency, so it runs alone rather than
+      # alongside the other 68 files: under that contention it measures the CPU
+      # scheduler, not the server (measured 8.6s / 11.6s / 14.6s in-suite versus
+      # p95 345-381ms alone). Same test, same thresholds, still blocking.
+      - name: Test (load, run unloaded)
+        run: pnpm test:load
+      # ebot-client is the one package the root config does not include, so it
+      # keeps its own step.
+      - name: Test packages/ebot-client
+        run: pnpm --filter @eoffice/ebot-client test
+
   build:
     name: Build
     runs-on: ubuntu-latest
-    needs: lint-and-type-check
+    needs: [lint-and-type-check, test]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

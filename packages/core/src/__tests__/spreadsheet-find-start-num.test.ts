@@ -40,4 +40,19 @@ describe('FIND/SEARCH start_num validation', () => {
   it('FIND without start_num defaults to 1', () => {
     expect(evalFormula('=FIND("b","abc")')).toBe(2);
   });
+
+  // A nonnumeric start_num becomes NaN after the -1 conversion. NaN < 0 is
+  // false, so it slipped past the guard and indexOf coerced the offset to 0,
+  // reporting a match at position 1 where Excel returns #VALUE!.
+  it('FIND with nonnumeric start_num returns #VALUE! rather than a match', () => {
+    expect(evalFormula('=FIND("a","abc","x")')).toBe('#VALUE!');
+  });
+
+  it('SEARCH with nonnumeric start_num returns #VALUE! rather than a match', () => {
+    expect(evalFormula('=SEARCH("A","abc","x")')).toBe('#VALUE!');
+  });
+
+  it('FIND with a non-finite start_num returns #VALUE!', () => {
+    expect(evalFormula('=FIND("a","abc",1e999)')).toBe('#VALUE!');
+  });
 });

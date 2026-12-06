@@ -785,7 +785,10 @@ export class SpreadsheetModel {
         const findText = String(this.resolveValue(parts[0].trim(), sheetId));
         const withinText = String(this.resolveValue(parts[1].trim(), sheetId));
         const startNum = parts.length > 2 ? Number(this.resolveValue(parts[2].trim(), sheetId)) - 1 : 0;
-        if (startNum < 0) return '#VALUE!';
+        // Number('abc') is NaN, and NaN < 0 is false, so a nonnumeric start_num
+        // would reach indexOf, which coerces it to 0 and reports a match.
+        // Infinity is rejected here too rather than left to indexOf's -1.
+        if (!Number.isFinite(startNum) || startNum < 0) return '#VALUE!';
         const pos = name === 'FIND'
           ? withinText.indexOf(findText, startNum)
           : withinText.toLowerCase().indexOf(findText.toLowerCase(), startNum);

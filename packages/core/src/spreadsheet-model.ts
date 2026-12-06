@@ -779,6 +779,9 @@ export class SpreadsheetModel {
         const text = String(this.resolveValue(parts[0].trim(), sheetId));
         const oldText = String(this.resolveValue(parts[1].trim(), sheetId));
         const newText = String(this.resolveValue(parts[2].trim(), sheetId));
+        // An empty old_text matches nothing; split('') would put newText
+        // between every character.
+        if (oldText === '') return text;
         return text.split(oldText).join(newText);
       }
       case 'FIND':
@@ -788,6 +791,10 @@ export class SpreadsheetModel {
         const findText = String(this.resolveValue(parts[0].trim(), sheetId));
         const withinText = String(this.resolveValue(parts[1].trim(), sheetId));
         const startNum = parts.length > 2 ? Number(this.resolveValue(parts[2].trim(), sheetId)) - 1 : 0;
+        // Number('abc') is NaN, and NaN < 0 is false, so a nonnumeric start_num
+        // would reach indexOf, which coerces it to 0 and reports a match.
+        // Infinity is rejected here too rather than left to indexOf's -1.
+        if (!Number.isFinite(startNum) || startNum < 0) return '#VALUE!';
         const pos = name === 'FIND'
           ? withinText.indexOf(findText, startNum)
           : withinText.toLowerCase().indexOf(findText.toLowerCase(), startNum);
@@ -1017,14 +1024,26 @@ export class SpreadsheetModel {
     return cells;
   }
 
+  /**
+   * Split function arguments at the commas outside parentheses and outside
+   * "..." or '...' strings, so =SUBSTITUTE(A1,",",";") gets three arguments.
+   */
   private splitTopLevelCommas(str: string): string[] {
     const parts: string[] = [];
     let depth = 0;
+    let quote = '';
     let current = '';
     for (const ch of str) {
-      if (ch === '(') depth++;
-      else if (ch === ')') depth--;
-      if (ch === ',' && depth === 0) {
+      if (quote) {
+        if (ch === quote) quote = '';
+      } else if (ch === '"' || ch === "'") {
+        quote = ch;
+      } else if (ch === '(') {
+        depth++;
+      } else if (ch === ')') {
+        depth--;
+      }
+      if (ch === ',' && depth === 0 && !quote) {
         parts.push(current);
         current = '';
       } else {

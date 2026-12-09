@@ -559,6 +559,26 @@ formatting.
 | Contents deleted              | No                   |
 | Only formatted (bold, colour) | No                   |
 
+`COUNTBLANK` counts the cells that **show** nothing, which is a different
+question from whether a cell holds something. A cell never filled in, a cell
+whose contents were deleted, a cell set to empty text, and a formula returning
+`""` all show nothing, so all four are counted.
+
+| Cell contents                 | Counted by `COUNTBLANK`? |
+|-------------------------------|--------------------------|
+| A number or text, including `0` | No                     |
+| A formula returning `""`      | Yes                      |
+| A formula returning `0` or text | No                     |
+| Never filled in               | Yes                      |
+| Contents deleted              | Yes                      |
+| Only formatted (bold, colour) | Yes                      |
+
+A formula returning `""` is therefore counted by **both** `COUNTA` and
+`COUNTBLANK` — it holds something, and it shows nothing. That is deliberate,
+and matches other spreadsheets. `COUNTA(A1:A2)` is `2` and `COUNTBLANK(A1:A2)`
+is `1` when `A1` is `=IF(1>2,"x","")` and `A2` is `5`, so the two do not sum to
+the size of the range.
+
 ### Recalculation on Load
 
 Opening a saved workbook **recalculates every formula** rather than showing the

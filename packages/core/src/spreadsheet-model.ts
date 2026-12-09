@@ -775,7 +775,10 @@ export class SpreadsheetModel {
         for (let r = start.row; r <= end.row; r++) {
           for (let c = start.col; c <= end.col; c++) {
             const cell = sheet.cells[this.cellKey(r, c)];
-            if (!cell || cell.value === '') blankCount++;
+            // A formula cell's value is its formula text, so look at what it
+            // shows: a formula that returns empty text is blank.
+            const shown = cell ? (cell.formula ? cell.computedValue : cell.value) : '';
+            if (shown === '' || shown === undefined) blankCount++;
           }
         }
         return blankCount;

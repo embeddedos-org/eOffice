@@ -579,6 +579,38 @@ and matches other spreadsheets. `COUNTA(A1:A2)` is `2` and `COUNTBLANK(A1:A2)`
 is `1` when `A1` is `=IF(1>2,"x","")` and `A2` is `5`, so the two do not sum to
 the size of the range.
 
+### Blank Cells in Text Functions
+
+`CONCATENATE`, `LEN`, `TRIM`, `UPPER` and `LOWER` read a blank cell as **empty
+text**. Arithmetic reads the same blank cell as `0`, because `=B1+1` has to be
+`1`; reading it as `0` in a text function instead turned a missing middle name
+into the text `0`.
+
+With `A1` as `Ada`, `C1` as `Lovelace` and `B1` blank:
+
+| Formula                        | Result         |
+|--------------------------------|----------------|
+| `=CONCATENATE(A1," ",B1,C1)`   | `Ada Lovelace` |
+| `=CONCATENATE(B1)`             | (empty)        |
+| `=LEN(B1)`                     | `0`            |
+| `=TRIM(B1)`, `=UPPER(B1)`, `=LOWER(B1)` | (empty) |
+| `=B1+1`                        | `1`            |
+
+"Blank" here means the same three things `COUNTA` does not count: a cell never
+filled in, a cell whose contents were deleted, and a cell that only carries
+formatting. It also covers a formula returning `""`, and a blank cell on
+another sheet (`Data!B1`).
+
+A cell that holds the number `0` is **not** blank: `=LEN(B1)` is `1` and
+`=UPPER(B1)` is `0` when `B1` holds `0`.
+
+> Note: a reference whose row or column index is past the largest whole number
+> the engine can count with — about 9,007,199,254,740,992 — cannot be
+> addressed, and is refused rather than scanned. `=LEN(A99999999999999999999)`
+> is `0` and `=COUNTA(A99999999999999999999)` is `0`, both answered
+> immediately. Indices below that limit are unaffected, however far beyond the
+> size of a real sheet they are.
+
 ### Recalculation on Load
 
 Opening a saved workbook **recalculates every formula** rather than showing the

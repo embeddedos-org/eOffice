@@ -1171,7 +1171,15 @@ export class SpreadsheetModel {
    */
   private resolveText(token: string, sheetId: string): string {
     const single = token.match(/^(?:\w+!)?([A-Z]+\d+)$/i);
-    if (single && this.rangeSlots(`${token}:${single[1]}`, sheetId)[0] === null) return '';
+    if (single) {
+      // rangeSlots gives one slot for a readable cell, null when that cell
+      // holds nothing, and no slots at all when the reference cannot be
+      // addressed (an index parseCellRef refuses). Both of the latter are
+      // empty text: =LEN(A99999999999999999999) is 0, not the 1 that
+      // String(resolveValue(...)) gives by reading it as the number 0.
+      const slots = this.rangeSlots(`${token}:${single[1]}`, sheetId);
+      if (slots.length === 0 || slots[0] === null) return '';
+    }
     return String(this.resolveValue(token, sheetId));
   }
 
@@ -1443,6 +1451,13 @@ export class SpreadsheetModel {
     const col = this.colLetterToIndex(match[1].toUpperCase());
     const row = parseInt(match[2], 10) - 1;
     if (row < 0) return null;
+    // Past Number.MAX_SAFE_INTEGER, `r++` stops making progress, so the loops
+    // in rangeCells() and countRangeContent() never advance. COUNTA of such a
+    // reference does not terminate at all; a function that collects cells only
+    // escapes after ~10s, when the array it is filling hits its 2^32 length
+    // limit and throws. A sheet cannot have a row or column index this large,
+    // so the reference is refused here, where every range path parses its ends.
+    if (!Number.isSafeInteger(row) || !Number.isSafeInteger(col)) return null;
     return { col, row };
   }
 

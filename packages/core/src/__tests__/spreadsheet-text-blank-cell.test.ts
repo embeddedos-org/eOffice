@@ -80,3 +80,62 @@ describe('blank cells in text functions', () => {
     expect(formula(model, id, '=B1+1')).toBe(1);
   });
 });
+
+/**
+ * A reference whose row or column index lands past Number.MAX_SAFE_INTEGER
+ * cannot be stepped over: `r++` leaves r unchanged, so the loops in
+ * rangeCells() and countRangeContent() never advance. parseCellRef refuses
+ * such a reference, so every range path stops before those loops.
+ *
+ * Each test here has an explicit timeout, because the failure being guarded
+ * against is a hang, not a wrong value: COUNTA of these references never
+ * returned at all, and the text functions took about ten seconds to escape by
+ * filling an array until it hit its 2^32 length limit and threw.
+ */
+describe('references past the safe-integer range', () => {
+  const HUGE_ROW = 'A99999999999999999999';
+  const JUST_PAST_2_53 = 'A9007199254740994';
+  const HUGE_COL = 'AAAAAAAAAAAAAAAAAAAA1';
+
+  it(
+    'a text function reads an unaddressable reference as empty text',
+    () => {
+      const { model, id } = build();
+      expect(formula(model, id, `=LEN(${HUGE_ROW})`)).toBe(0);
+      expect(formula(model, id, `=LEN(${JUST_PAST_2_53})`)).toBe(0);
+      expect(formula(model, id, `=LEN(${HUGE_COL})`)).toBe(0);
+      expect(formula(model, id, `=CONCATENATE(A1,${HUGE_ROW},C1)`)).toBe('AdaLovelace');
+      expect(formula(model, id, `=TRIM(${HUGE_ROW})`)).toBe('');
+      expect(formula(model, id, `=UPPER(${HUGE_ROW})`)).toBe('');
+      expect(formula(model, id, `=LOWER(${HUGE_ROW})`)).toBe('');
+    },
+    5000,
+  );
+
+  it(
+    'COUNTA of an unaddressable reference is 0 instead of never returning',
+    () => {
+      const { model, id } = build();
+      expect(formula(model, id, `=COUNTA(${HUGE_ROW})`)).toBe(0);
+      expect(formula(model, id, `=COUNTA(${HUGE_COL})`)).toBe(0);
+      expect(formula(model, id, `=COUNTA(${HUGE_ROW}:${HUGE_ROW})`)).toBe(0);
+    },
+    5000,
+  );
+
+  it(
+    'references a sheet can actually hold are untouched',
+    () => {
+      const { model, id } = build();
+      // 4000000000 is far larger than any real sheet but still a safe
+      // integer, so it must keep working: the guard is about what cannot be
+      // counted, not about what is merely big.
+      expect(formula(model, id, '=LEN(A4000000000)')).toBe(0);
+      expect(formula(model, id, '=COUNTA(A4000000000)')).toBe(0);
+      expect(formula(model, id, '=LEN(A1)')).toBe(3);
+      expect(formula(model, id, '=COUNTA(A1)')).toBe(1);
+      expect(formula(model, id, '=COUNTA(A1:C1)')).toBe(2);
+    },
+    5000,
+  );
+});

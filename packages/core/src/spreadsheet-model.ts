@@ -392,7 +392,8 @@ export class SpreadsheetModel {
       case 'AVERAGE': {
         const values = this.resolveRangeOrArgs(argsStr, sheetId);
         const nums = values.filter((v): v is number => typeof v === 'number');
-        if (nums.length === 0) return 0;
+        // No numbers to average: a division by zero, as AVERAGEIF reports it.
+        if (nums.length === 0) return '#DIV/0!';
         return nums.reduce((sum, v) => sum + v, 0) / nums.length;
       }
       case 'COUNT': {

@@ -775,7 +775,10 @@ export class SpreadsheetModel {
         for (let r = start.row; r <= end.row; r++) {
           for (let c = start.col; c <= end.col; c++) {
             const cell = sheet.cells[this.cellKey(r, c)];
-            if (!cell || cell.value === '') blankCount++;
+            // A formula cell's value is its formula text, so look at what it
+            // shows: a formula that returns empty text is blank.
+            const shown = cell ? (cell.formula ? cell.computedValue : cell.value) : '';
+            if (shown === '' || shown === undefined) blankCount++;
           }
         }
         return blankCount;
@@ -1206,10 +1209,23 @@ export class SpreadsheetModel {
   }
 
   private evalCondition(condition: string, sheetId: string): boolean {
+    // A condition in brackets, e.g. (A1>0) in IF((A1>0),...): the operator
+    // is inside the group, so the scan below would not see it. Evaluate the
+    // inside as the condition; ((A1>0)) unwraps one level at a time.
+    const trimmed = condition.trim();
+    if (trimmed.startsWith('(') && this.closingParenIndex(trimmed, 0) === trimmed.length - 1) {
+      const inner = trimmed.slice(1, -1);
+      if (inner.trim()) return this.evalCondition(inner, sheetId);
+    }
+
     const operators = ['>=', '<=', '!=', '<>', '>', '<', '='] as const;
 
     for (const op of operators) {
-      const idx = condition.indexOf(op);
+      // Only an operator outside parentheses and quotes compares the two
+      // sides. In IF(AND(A1>0,B1>0),...) the ">" belongs to AND's own
+      // arguments; splitting there compared the text "AND(A1" with
+      // "0,B1>0)", which is always true.
+      const idx = this.topLevelIndexOf(condition, op);
       if (idx !== -1) {
         const left = this.evalSimpleExpression(
           condition.slice(0, idx).trim(),
@@ -1244,7 +1260,37 @@ export class SpreadsheetModel {
         }
       }
     }
-    return false;
+    // No comparison: the condition is a value, e.g. AND(...), NOT(...),
+    // TRUE, a number or a cell reference. Like other spreadsheets, a
+    // nonzero number and TRUE are true; 0, FALSE, a blank and other text
+    // are false.
+    const value = this.evalSimpleExpression(condition, sheetId);
+    if (typeof value === 'number') return value !== 0;
+    return value.trim().toUpperCase() === 'TRUE';
+  }
+
+  /**
+   * Index of the first `op` in `expr` that is outside parentheses and
+   * outside "..." or '...' strings, or -1.
+   */
+  private topLevelIndexOf(expr: string, op: string): number {
+    let depth = 0;
+    let quote = '';
+    for (let i = 0; i < expr.length; i++) {
+      const ch = expr[i];
+      if (quote) {
+        if (ch === quote) quote = '';
+      } else if (ch === '"' || ch === "'") {
+        quote = ch;
+      } else if (ch === '(') {
+        depth++;
+      } else if (ch === ')') {
+        depth--;
+      } else if (depth === 0 && expr.startsWith(op, i)) {
+        return i;
+      }
+    }
+    return -1;
   }
 
   private evalSimpleExpression(expr: string, sheetId: string): string | number {

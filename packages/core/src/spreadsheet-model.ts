@@ -423,10 +423,7 @@ export class SpreadsheetModel {
       case 'CONCATENATE': {
         const parts = this.splitTopLevelCommas(argsStr);
         return parts
-          .map((p) => {
-            const v = this.resolveValue(p.trim(), sheetId);
-            return String(v);
-          })
+          .map((p) => this.resolveText(p.trim(), sheetId))
           .join('');
       }
       case 'VLOOKUP': {
@@ -627,22 +624,22 @@ export class SpreadsheetModel {
       case 'LEN': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 1) return '#ERROR!';
-        return String(this.resolveValue(parts[0].trim(), sheetId)).length;
+        return this.resolveText(parts[0].trim(), sheetId).length;
       }
       case 'TRIM': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 1) return '#ERROR!';
-        return String(this.resolveValue(parts[0].trim(), sheetId)).trim().replace(/\s+/g, ' ');
+        return this.resolveText(parts[0].trim(), sheetId).trim().replace(/\s+/g, ' ');
       }
       case 'UPPER': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 1) return '#ERROR!';
-        return String(this.resolveValue(parts[0].trim(), sheetId)).toUpperCase();
+        return this.resolveText(parts[0].trim(), sheetId).toUpperCase();
       }
       case 'LOWER': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 1) return '#ERROR!';
-        return String(this.resolveValue(parts[0].trim(), sheetId)).toLowerCase();
+        return this.resolveText(parts[0].trim(), sheetId).toLowerCase();
       }
       case 'PROPER': {
         const parts = this.splitTopLevelCommas(argsStr);
@@ -1168,6 +1165,26 @@ export class SpreadsheetModel {
     return values;
   }
 
+  /**
+   * An argument read as text. resolveValue reads an empty or missing cell as
+   * 0, which arithmetic needs (=A1+1), but a blank cell is empty text, not
+   * the text "0". A single cell (A1, Sheet2!A1) is read as the one-cell range
+   * A1:A1, as resolveRangeOrArgs does, so a blank one comes back as ''.
+   */
+  private resolveText(token: string, sheetId: string): string {
+    const single = token.match(/^(?:\w+!)?([A-Z]+\d+)$/i);
+    if (single) {
+      // rangeSlots gives one slot for a readable cell, null when that cell
+      // holds nothing, and no slots at all when the reference cannot be
+      // addressed (an index parseCellRef refuses). Both of the latter are
+      // empty text: =LEN(A99999999999999999999) is 0, not the 1 that
+      // String(resolveValue(...)) gives by reading it as the number 0.
+      const slots = this.rangeSlots(`${token}:${single[1]}`, sheetId);
+      if (slots.length === 0 || slots[0] === null) return '';
+    }
+    return String(this.resolveValue(token, sheetId));
+  }
+
   private resolveValue(token: string, sheetId: string): string | number {
     if (
       (token.startsWith('"') && token.endsWith('"')) ||
@@ -1436,6 +1453,13 @@ export class SpreadsheetModel {
     const col = this.colLetterToIndex(match[1].toUpperCase());
     const row = parseInt(match[2], 10) - 1;
     if (row < 0) return null;
+    // Past Number.MAX_SAFE_INTEGER, `r++` stops making progress, so the loops
+    // in rangeCells() and countRangeContent() never advance. COUNTA of such a
+    // reference does not terminate at all; a function that collects cells only
+    // escapes after ~10s, when the array it is filling hits its 2^32 length
+    // limit and throws. A sheet cannot have a row or column index this large,
+    // so the reference is refused here, where every range path parses its ends.
+    if (!Number.isSafeInteger(row) || !Number.isSafeInteger(col)) return null;
     return { col, row };
   }
 

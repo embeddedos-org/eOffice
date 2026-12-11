@@ -31,6 +31,36 @@ Other behaviour:
 Every row above has a matching assertion in
 `src/__tests__/spreadsheet-date.test.ts`.
 
+### `TEXT(value, format)`
+
+Formats a number with one of four recognised format strings. `#,##0` has **no
+decimal places, so the value is rounded to a whole number**, which matches
+Excel and Google Sheets; a bare `toLocaleString()` would keep up to three
+decimals and print `1,234.567`:
+
+| Formula                      | Result    | Why                                   |
+|------------------------------|-----------|---------------------------------------|
+| `=TEXT(1234.567,"#,##0")`    | `1,235`   | Rounded to a whole number, grouped    |
+| `=TEXT(1234.4,"#,##0")`      | `1,234`   | Below a half rounds down              |
+| `=TEXT(1234.5,"#,##0")`      | `1,235`   | A half rounds away from zero          |
+| `=TEXT(1235.5,"#,##0")`      | `1,236`   | A half rounds away from zero, not to even |
+| `=TEXT(-9876.6,"#,##0")`     | `-9,877`  | A negative value rounds away from zero |
+| `=TEXT(1234.567,"0.00")`     | `1234.57` | Two decimals, **not** grouped         |
+| `=TEXT(0.125,"0%")`          | `13%`     | Percent, no decimals                  |
+| `=TEXT(0.125,"0.00%")`       | `12.50%`  | Percent, two decimals                 |
+| `=TEXT("hello","@")`         | `hello`   | An unrecognised format returns the value as text |
+
+`#,##0` is the only format that is **locale-sensitive**: it is the only one
+built with `toLocaleString()`, so both the grouping separator and the digits
+follow the runtime's locale. Under `ar-EG`, `=TEXT(1235,"#,##0")` is
+`١٬٢٣٥` and `=TEXT(0,"#,##0")` is `٠`. The `0.00`, `0%` and `0.00%` formats
+are built with `toFixed()` and are always ASCII with a `.` separator. A test
+that writes a `#,##0` result out as a literal therefore passes only on the
+machine that wrote it.
+
+Every row above has a matching assertion in
+`src/__tests__/spreadsheet-text-thousands.test.ts`.
+
 ### `PROPER(text)`
 
 Capitalises the first letter of **every run of letters** and lowercases the

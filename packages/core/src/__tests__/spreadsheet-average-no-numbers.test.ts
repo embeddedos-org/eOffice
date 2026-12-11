@@ -79,3 +79,34 @@ describe('AVERAGE with numbers is unchanged', () => {
     expect(formula(model, id, '=MAX(C1:C2)')).toBe(0);
   });
 });
+
+/**
+ * An error returned by an aggregate is not carried through arithmetic or an
+ * enclosing aggregate: evalSimpleExpression turns any error operand into
+ * '#ERROR!', and SUM filters non-numbers out. That is a pre-existing,
+ * separately tracked gap, not something this change introduces -- AVERAGEIF
+ * has always returned '#DIV/0!' and has always composed this way.
+ *
+ * These assertions pin AVERAGE and AVERAGEIF together. The point of the change
+ * is that the two agree about an empty result, so if propagation is ever fixed
+ * it must be fixed for both: repairing one alone fails here.
+ */
+describe('AVERAGE composes exactly as AVERAGEIF already does', () => {
+  it('arithmetic on either reports #ERROR!, not #DIV/0!', () => {
+    const { model, id } = build();
+    expect(formula(model, id, '=AVERAGE(B1:B3)+1')).toBe('#ERROR!');
+    expect(formula(model, id, '=AVERAGEIF(A1:A3,">100")+1')).toBe('#ERROR!');
+  });
+
+  it('an enclosing SUM drops either error', () => {
+    const { model, id } = build();
+    expect(formula(model, id, '=SUM(AVERAGE(B1:B3))')).toBe(0);
+    expect(formula(model, id, '=SUM(AVERAGEIF(A1:A3,">100"))')).toBe(0);
+  });
+
+  it('IFERROR directly around the call is the supported way to handle it', () => {
+    const { model, id } = build();
+    expect(formula(model, id, '=IFERROR(AVERAGE(B1:B3),"no data")')).toBe('no data');
+    expect(formula(model, id, '=IFERROR(AVERAGEIF(A1:A3,">100"),"no match")')).toBe('no match');
+  });
+});

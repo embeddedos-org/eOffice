@@ -506,6 +506,35 @@ the original cause stays visible.
 > `7` rather than propagating the error. Error propagation through cell
 > references is tracked separately.
 
+#### Averaging With No Numbers
+
+`AVERAGE` and its alias `AVG` return `#DIV/0!` when their arguments contain no
+numbers at all. An average of nothing is not `0`: returning `0` showed an
+average score or an average price that looked like real data, and because the
+result was a number, `IFERROR` could not catch it. `AVERAGEIF` already reported
+this situation as `#DIV/0!`, so the two now agree.
+
+With `A1:A3` as `10`, `20`, `30`, `B1:B3` never filled in, `C1:C2` holding text
+and `E1` holding `0`:
+
+| Formula                                 | Result    | Why                                   |
+|-----------------------------------------|-----------|---------------------------------------|
+| `=AVERAGE(B1:B3)`                       | `#DIV/0!` | No numbers in the range               |
+| `=AVG(B1:B3)`                           | `#DIV/0!` | The alias behaves the same            |
+| `=AVERAGE(C1:C2)`                       | `#DIV/0!` | Text only                             |
+| `=IFERROR(AVERAGE(B1:B3),"no data")`    | `no data` | The error can now be caught           |
+| `=AVERAGE(A1:A3)`                       | `20`      | Unchanged                             |
+| `=AVERAGE(A1:C3)`                       | `20`      | Blanks and text are skipped, not counted |
+| `=AVERAGE(E1)`                          | `0`       | A cell holding `0` is a number        |
+| `=MIN(B1:B3)`, `=MAX(C1:C2)`            | `0`       | `MIN` and `MAX` of no numbers stay `0` |
+
+> Note: an error returned by an aggregate is not carried through arithmetic or
+> an enclosing aggregate. `=AVERAGE(B1:B3)+1` is `#ERROR!` rather than
+> `#DIV/0!`, and `=SUM(AVERAGE(B1:B3))` is `0`. This is the same separately
+> tracked gap described above for error values in cells, and `AVERAGEIF` has
+> always behaved this way; `AVERAGE` now matches it rather than differing from
+> it. Use `IFERROR` directly around the `AVERAGE` call to handle the empty case.
+
 ### Combining Function Calls with Arithmetic
 
 A function call is an ordinary operand: it can be combined with `+`, `-`, `*`

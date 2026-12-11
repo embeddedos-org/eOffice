@@ -818,7 +818,9 @@ export class SpreadsheetModel {
         if (format === '0.00') return Number(val).toFixed(2);
         if (format === '0%') return (Number(val) * 100).toFixed(0) + '%';
         if (format === '0.00%') return (Number(val) * 100).toFixed(2) + '%';
-        if (format === '#,##0') return Number(val).toLocaleString();
+        // No decimal places in the format: round to a whole number. A bare
+        // toLocaleString() keeps up to three decimals (1234.567 -> "1,234.567").
+        if (format === '#,##0') return Number(val).toLocaleString(undefined, { maximumFractionDigits: 0 });
         return String(val);
       }
       case 'IFERROR': {

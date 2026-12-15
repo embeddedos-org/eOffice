@@ -18,7 +18,7 @@ on:
   # pull_request_review has no branch filter; 'analyze' checks the base
   # branch itself so it keeps the pull_request branch list above.
   pull_request_review:
-    types: [submitted]
+    types: [submitted, dismissed]
   schedule:
     - cron: '0 6 * * 1'
 
@@ -36,7 +36,13 @@ jobs:
   # CI/CD gate: 'true' for every non-pull-request event, and for a pull
   # request with an approving review.
   approval:
-    if: github.event_name != 'pull_request_review' || github.event.review.state == 'approved'
+    # 'dismissed' is here so that dismissing a blocking review re-runs the
+    # gate: the gate re-reads the pull request's reviews from the API, so it
+    # is the event, not the payload, that was missing (eOffice#139 review).
+    if: >-
+      github.event_name != 'pull_request_review'
+      || github.event.review.state == 'approved'
+      || github.event.action == 'dismissed'
     # The gate reads the pull request's reviews; a called workflow cannot
     # have more permissions than its caller grants.
     permissions:

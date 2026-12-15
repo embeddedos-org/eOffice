@@ -27,7 +27,7 @@ on:
     branches: [master, main, develop]
     types: [opened, synchronize, reopened, ready_for_review]
   pull_request_review:
-    types: [submitted]
+    types: [submitted, dismissed]
   # Lets a maintainer start CI/CD by hand (gh workflow run ci.yml --ref <branch>).
   workflow_dispatch:
 
@@ -42,7 +42,13 @@ jobs:
   # request with an approving review (scripts/check_pr_approval.py in
   # embeddedos-org/.github).
   approval:
-    if: github.event_name != 'pull_request_review' || github.event.review.state == 'approved'
+    # 'dismissed' is here so that dismissing a blocking review re-runs the
+    # gate: the gate re-reads the pull request's reviews from the API, so it
+    # is the event, not the payload, that was missing (eOffice#139 review).
+    if: >-
+      github.event_name != 'pull_request_review'
+      || github.event.review.state == 'approved'
+      || github.event.action == 'dismissed'
     # The gate reads the pull request's reviews; a called workflow cannot
     # have more permissions than its caller grants.
     permissions:

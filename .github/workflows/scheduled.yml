@@ -11,9 +11,16 @@ name: Scheduled
 # OpenSSF Scorecard crons stay in codeql.yml and scorecard.yml. Each old
 # workflow had
 #   concurrency: ${{ github.workflow }}-${{ github.ref }}, cancel-in-progress: false
-# so the group below is keyed on which old workflow the run stands for: runs
-# of one old workflow still queue behind each other, and runs of different
-# ones do not wait for each other.
+# so each job carries the group of the old workflow it came from: runs of one
+# old workflow still queue behind each other, and runs of different ones do
+# not wait for each other.
+#
+# The group is on the JOB, not the workflow, because one manual run with
+# only=all stands for BOTH old workflows and a run can only be in one group;
+# a workflow-level group keyed on the trigger let a manual 'all' run a second
+# 'test' matrix beside an active nightly one (eOffice#139 review). It carries
+# matrix.node-version so the three Node legs still run in parallel -- a
+# job-level group without it would serialise them.
 on:
   schedule:
     - cron: '0 3 * * *'   # nightly (was nightly.yml)
@@ -32,10 +39,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: scheduled-${{ github.event_name == 'workflow_dispatch' && inputs.only || github.event.schedule == '0 3 * * *' && 'nightly' || github.event.schedule == '0 6 * * 0' && 'weekly' || 'other' }}-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
   # Was nightly.yml.
   test:
@@ -46,6 +49,9 @@ jobs:
     strategy:
       matrix:
         node-version: [18, 20, 22]
+    concurrency:
+      group: scheduled-nightly-${{ github.ref }}-${{ matrix.node-version }}
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
 
@@ -86,6 +92,9 @@ jobs:
     strategy:
       matrix:
         node-version: [18, 20, 22]
+    concurrency:
+      group: scheduled-weekly-${{ github.ref }}-${{ matrix.node-version }}
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
 

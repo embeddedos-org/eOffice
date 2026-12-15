@@ -28,6 +28,8 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   pull_request_review:
     types: [submitted]
+  # Lets a maintainer start CI/CD by hand (gh workflow run ci.yml --ref <branch>).
+  workflow_dispatch:
 
 concurrency:
   # A review that is not an approval starts a run whose jobs all skip; give it

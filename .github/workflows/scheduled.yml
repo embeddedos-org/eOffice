@@ -1,0 +1,125 @@
+name: Scheduled
+
+# Every cron-only job for this repository: the nightly build and test and the
+# weekly comprehensive tests. governance/workflows.json in embeddedos-org/.github
+# limits this repository to a fixed set of workflow files; add a job to an
+# existing file instead of adding a file.
+#
+# This file merges nightly.yml and weekly.yml, which had one cron each. Each
+# job runs only on its own cron (github.event.schedule); a manual run picks
+# one of the old workflows with the 'only' input, or both. The CodeQL and
+# OpenSSF Scorecard crons stay in codeql.yml and scorecard.yml. Each old
+# workflow had
+#   concurrency: ${{ github.workflow }}-${{ github.ref }}, cancel-in-progress: false
+# so the group below is keyed on which old workflow the run stands for: runs
+# of one old workflow still queue behind each other, and runs of different
+# ones do not wait for each other.
+on:
+  schedule:
+    - cron: '0 3 * * *'   # nightly (was nightly.yml)
+    - cron: '0 6 * * 0'   # weekly (was weekly.yml)
+  workflow_dispatch:
+    inputs:
+      only:
+        description: Which of the old scheduled workflows to run
+        type: choice
+        default: all
+        options:
+          - all
+          - nightly
+          - weekly
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scheduled-${{ github.event_name == 'workflow_dispatch' && inputs.only || github.event.schedule == '0 3 * * *' && 'nightly' || github.event.schedule == '0 6 * * 0' && 'weekly' || 'other' }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # Was nightly.yml.
+  test:
+    if: >-
+      github.event.schedule == '0 3 * * *'
+      || (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","nightly"]'), inputs.only))
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [18, 20, 22]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run all tests
+        run: |
+          cd packages/core && pnpm test && cd ../..
+          cd packages/server && pnpm test && cd ../..
+          cd packages/ebot-client && pnpm test && cd ../..
+
+      - name: Security audit
+        run: pnpm audit --audit-level=high || true
+
+      - name: Build all apps
+        run: |
+          for app in email edocs enotes esheets eslides edb edrive econnect eforms esway eplanner launcher; do
+            echo "Building $app..."
+            cd apps/$app && pnpm build && cd ../..
+          done
+
+  # Was weekly.yml.
+  full-test:
+    if: >-
+      github.event.schedule == '0 6 * * 0'
+      || (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","weekly"]'), inputs.only))
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [18, 20, 22]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run all tests with coverage
+        run: |
+          cd packages/core && pnpm test -- --coverage && cd ../..
+          cd packages/server && pnpm test -- --coverage && cd ../..
+          cd packages/ebot-client && pnpm test -- --coverage && cd ../..
+
+      - name: Security audit - dependencies
+        run: pnpm audit --audit-level=moderate || true
+
+      - name: Check for hardcoded secrets
+        run: |
+          echo "Scanning for hardcoded secrets..."
+          ! grep -rn "password.*=.*['\"][a-zA-Z0-9]" packages/server/src/ apps/*/src/ --include="*.ts" --include="*.tsx" \
+            | grep -v "test" | grep -v "passwordHash" | grep -v "req.body" | grep -v "interface" | grep -v "type " \
+            | grep -v "placeholder" | grep -v "label" | grep -v "process.env" || true
+
+      - name: Build all apps
+        run: |
+          for app in email edocs enotes esheets eslides edb edrive econnect eforms esway eplanner launcher; do
+            echo "Building $app..."
+            cd apps/$app && pnpm build && cd ../..
+          done

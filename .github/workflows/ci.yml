@@ -1,5 +1,23 @@
 name: CI/CD Pipeline
 
+# Every push and pull-request check for this repository: lint and type check,
+# the test suites, the build, the deploy steps, and the workflow guard.
+# governance/workflows.json in embeddedos-org/.github limits this repository
+# to a fixed set of workflow files; add a job to an existing file instead of
+# adding a file.
+#
+# Pull requests get CI/CD only after review. On a pull request only the
+# workflow guard runs until the pull request has an approving review from a
+# maintainer or a trusted review bot (reusable-approval-gate.yml in
+# embeddedos-org/.github); the approval itself (pull_request_review) then
+# starts the CI/CD jobs, and later pushes to an approved pull request run them
+# again. Push runs are not gated.
+#
+# The push and pull_request branch lists are the ones this file always had.
+# pull_request_review has no branch filter, so lint-and-type-check (which
+# every other CI/CD job depends on) checks the pull request's base branch
+# itself. The old file had no permissions block (org default token) and its
+# jobs still have none.
 on:
   push:
     branches: [master, main, develop]
@@ -7,11 +25,47 @@ on:
     # Matches the push filter above: a pull request into develop must run the
     # same gate as a push to it, or the test job never starts for those PRs.
     branches: [master, main, develop]
+    types: [opened, synchronize, reopened, ready_for_review]
+  pull_request_review:
+    types: [submitted]
+
+concurrency:
+  # A review that is not an approval starts a run whose jobs all skip; give it
+  # its own group so it never cancels a CI run that is in progress.
+  group: ci-${{ github.event.pull_request.number || github.ref }}${{ github.event_name == 'pull_request_review' && github.event.review.state != 'approved' && format('-review-{0}', github.run_id) || '' }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
+  # CI/CD gate: 'true' for every non-pull-request event, and for a pull
+  # request with an approving review (scripts/check_pr_approval.py in
+  # embeddedos-org/.github).
+  approval:
+    if: github.event_name != 'pull_request_review' || github.event.review.state == 'approved'
+    # The gate reads the pull request's reviews; a called workflow cannot
+    # have more permissions than its caller grants.
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: embeddedos-org/.github/.github/workflows/reusable-approval-gate.yml@master
+
+  # Runs on every pull request, approved or not, and every push; not again
+  # for a review. Fails when .github/workflows/ holds a file that
+  # governance/workflows.json does not allow.
+  workflow-guard:
+    permissions:
+      contents: read
+    uses: embeddedos-org/.github/.github/workflows/reusable-workflow-guard.yml@master
+
   lint-and-type-check:
     name: Lint & Type Check
     runs-on: ubuntu-latest
+    needs: approval
+    # The base-branch check keeps the pull_request branch list for
+    # pull_request_review runs (github.base_ref is empty on those).
+    if: >-
+      needs.approval.outputs.approved == 'true'
+      && (github.event.pull_request == null
+      || contains(fromJSON('["master","main","develop"]'), github.event.pull_request.base.ref))
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -29,7 +83,8 @@ jobs:
   test:
     name: Test
     runs-on: ubuntu-latest
-    needs: lint-and-type-check
+    needs: [approval, lint-and-type-check]
+    if: needs.approval.outputs.approved == 'true'
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -60,7 +115,8 @@ jobs:
   build:
     name: Build
     runs-on: ubuntu-latest
-    needs: [lint-and-type-check, test]
+    needs: [approval, lint-and-type-check, test]
+    if: needs.approval.outputs.approved == 'true'
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -84,8 +140,12 @@ jobs:
   deploy-preview:
     name: Deploy Preview
     runs-on: ubuntu-latest
-    needs: build
-    if: github.event_name == 'pull_request'
+    needs: [approval, build]
+    # Pull-request runs: the pull_request event, or the approving review that
+    # starts CI/CD for the pull request.
+    if: >-
+      needs.approval.outputs.approved == 'true'
+      && (github.event_name == 'pull_request' || github.event_name == 'pull_request_review')
     steps:
       - uses: actions/checkout@v4
       - name: Download build artifacts
@@ -99,8 +159,8 @@ jobs:
   deploy-production:
     name: Deploy Production
     runs-on: ubuntu-latest
-    needs: build
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: [approval, build]
+    if: needs.approval.outputs.approved == 'true' && (github.ref == 'refs/heads/main' && github.event_name == 'push')
     environment: production
     steps:
       - uses: actions/checkout@v4

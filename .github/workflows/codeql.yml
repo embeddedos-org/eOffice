@@ -52,8 +52,18 @@ jobs:
 
   analyze:
     needs: approval
+    # Fork pull requests are excluded. GitHub gives GITHUB_TOKEN read-only
+    # permissions for pull requests from forks, for pull_request_review as
+    # well as pull_request (docs, "Events that trigger workflows", under
+    # pull_request_review: "The GITHUB_TOKEN has read-only permissions in
+    # pull requests from forked repositories"). The security-events: write
+    # below therefore cannot be granted, and codeql-action/analyze fails
+    # uploading its SARIF rather than reporting anything. Fork code is still
+    # scanned by the push run on master once it merges.
     if: >-
       needs.approval.outputs.approved == 'true'
+      && (github.event_name == 'push' || github.event_name == 'schedule'
+      || github.event.pull_request.head.repo.full_name == github.repository)
       && (github.event_name != 'pull_request_review'
       || contains(fromJSON('["master","main"]'), github.event.pull_request.base.ref))
     runs-on: ubuntu-latest

@@ -1312,10 +1312,85 @@ export class SpreadsheetModel {
   }
 
   private evalSimpleExpression(expr: string, sheetId: string): string | number {
-    const trimmed = expr.trim();
+    return this.evalOperatorLevel(expr.trim(), sheetId, '+-');
+  }
 
-    const ref = this.parseCellRef(trimmed);
-    if (ref) {
+  /**
+   * Evaluates an operator chain at one precedence level (`+-` or `*\/`) without
+   * recursing once per operator. Each step takes the split the recursive form
+   * took: the rightmost top-level operator at this level that leaves a non-empty
+   * operand on each side, found by rightmostSplit(). The left side is then
+   * examined again, so the loop walks down the left spine of the chain and
+   * stack depth does not grow with the number of operators (#102).
+   */
+  private evalOperatorLevel(expr: string, sheetId: string, ops: '+-' | '*/'): string | number {
+    const trailing: { op: string; operand: string }[] = [];
+    let cur = expr;
+    let head = this.evalLeaf(cur, sheetId);
+    while (head === undefined) {
+      const i = this.rightmostSplit(cur, ops);
+      if (i < 0) break;
+      trailing.push({ op: cur[i], operand: cur.slice(i + 1) });
+      cur = cur.slice(0, i).trim();
+      head = this.evalLeaf(cur, sheetId);
+    }
+    if (head === undefined) {
+      head = ops === '+-' ? this.evalOperatorLevel(cur, sheetId, '*/') : this.evalUnaryOrText(cur, sheetId);
+    }
+    if (trailing.length === 0) return head;
+
+    // Fold left to right: the last split pushed is the leftmost operator.
+    let value = typeof head === 'number' ? head : Number(head);
+    for (let k = trailing.length - 1; k >= 0; k--) {
+      const { op, operand } = trailing[k];
+      const r = this.evalSimpleExpression(operand, sheetId);
+      const rn = typeof r === 'number' ? r : Number(r);
+      if (isNaN(value) || isNaN(rn)) return '#ERROR!';
+      if (op === '+') value += rn;
+      else if (op === '-') value -= rn;
+      else if (op === '*') value *= rn;
+      else {
+        if (rn === 0) return '#ERROR!';
+        value /= rn;
+      }
+    }
+    return value;
+  }
+
+  /**
+   * Index of the rightmost operator in `ops` at the top level (outside
+   * parentheses and quotes) that has a non-empty operand on each side and is
+   * not preceded by another operator or "(", or -1. A sign after another
+   * operator or "(" is a unary sign on the operand to its right, not a split
+   * point: the "-" in 10/-(2+3) and in 1--2 belongs to what follows it.
+   */
+  private rightmostSplit(expr: string, ops: '+-' | '*/'): number {
+    let depth = 0;
+    let quote = '';
+    for (let i = expr.length - 1; i > 0; i--) {
+      const ch = expr[i];
+      if (quote) {
+        if (ch === quote) quote = '';
+        continue;
+      }
+      if (ch === '"' || ch === "'") quote = ch;
+      else if (ch === ')') depth++;
+      else if (ch === '(') depth--;
+      if (depth === 0 && ops.includes(ch)) {
+        const left = expr.slice(0, i).trim();
+        const right = expr.slice(i + 1).trim();
+        if (left && right && !/[+\-*/(]$/.test(left)) return i;
+      }
+    }
+    return -1;
+  }
+
+  /**
+   * The value of an operand that is a single cell, a number, a whole function
+   * call or a parenthesised group, or undefined if it is none of those.
+   */
+  private evalLeaf(trimmed: string, sheetId: string): string | number | undefined {
+    if (this.parseCellRef(trimmed)) {
       return this.resolveValue(trimmed, sheetId);
     }
 
@@ -1327,86 +1402,34 @@ export class SpreadsheetModel {
     // evalExpression, and evalFunction is called directly, so this never hands
     // the text back to evalExpression. Anything that test rejects (a line
     // terminator inside the parentheses, which "." does not match) is left to
-    // the code below, as before.
+    // the operator scans, as before.
     const call = trimmed.match(/^([A-Z]+)\((.*)\)$/i);
     if (call && this.closingParenIndex(trimmed, call[1].length) === trimmed.length - 1) {
       return this.evalFunction(call[1].toUpperCase(), call[2], sheetId);
     }
 
     // A grouping parenthesis around the whole operand, e.g. (3+4) in 2*(3+4).
-    // The operator scans below only split at depth 0, so a group always
-    // arrives here whole; evaluating its inside is what gives "(" its
-    // precedence. Checked after the call branch so SUM(...) is still a call,
-    // and only when "(" closes at the very end, so (1+2)*(3+4) is left to the
-    // scans below instead of being read as one group.
+    // The operator scans only split at depth 0, so a group always arrives here
+    // whole; evaluating its inside is what gives "(" its precedence. Checked
+    // after the call branch so SUM(...) is still a call, and only when "("
+    // closes at the very end, so (1+2)*(3+4) is left to the scans instead of
+    // being read as one group.
     if (trimmed.startsWith('(') && this.closingParenIndex(trimmed, 0) === trimmed.length - 1) {
       const inner = trimmed.slice(1, -1);
       // "()" has nothing to evaluate; fall through and treat it as text.
       if (inner.trim()) return this.evalSimpleExpression(inner, sheetId);
     }
 
-    // Addition/subtraction (lowest precedence — split here first)
-    // Find the rightmost + or - that isn't inside a leading position
-    // or inside a function call's parentheses or a quoted string
-    let depth = 0;
-    let quote = '';
-    for (let i = trimmed.length - 1; i > 0; i--) {
-      const ch = trimmed[i];
-      if (quote) {
-        if (ch === quote) quote = '';
-        continue;
-      }
-      if (ch === '"' || ch === "'") quote = ch;
-      else if (ch === ')') depth++;
-      else if (ch === '(') depth--;
-      if (depth === 0 && (ch === '+' || ch === '-')) {
-        const left = trimmed.slice(0, i);
-        const right = trimmed.slice(i + 1);
-        // A sign straight after another operator or "(" is a unary sign on the
-        // operand to its right, not a split point: the "-" in 10/-(2+3) and in
-        // 1--2 belongs to what follows it.
-        if (left.trim() && right.trim() && !/[+\-*/(]$/.test(left.trim())) {
-          const l = this.evalSimpleExpression(left, sheetId);
-          const r = this.evalSimpleExpression(right, sheetId);
-          const ln = typeof l === 'number' ? l : Number(l);
-          const rn = typeof r === 'number' ? r : Number(r);
-          if (isNaN(ln) || isNaN(rn)) return '#ERROR!';
-          return ch === '+' ? ln + rn : ln - rn;
-        }
-      }
-    }
+    return undefined;
+  }
 
-    // Multiplication/division (higher precedence)
-    depth = 0;
-    quote = '';
-    for (let i = trimmed.length - 1; i > 0; i--) {
-      const ch = trimmed[i];
-      if (quote) {
-        if (ch === quote) quote = '';
-        continue;
-      }
-      if (ch === '"' || ch === "'") quote = ch;
-      else if (ch === ')') depth++;
-      else if (ch === '(') depth--;
-      if (depth === 0 && (ch === '*' || ch === '/')) {
-        const left = trimmed.slice(0, i);
-        const right = trimmed.slice(i + 1);
-        if (left.trim() && right.trim() && !/[+\-*/(]$/.test(left.trim())) {
-          const l = this.evalSimpleExpression(left, sheetId);
-          const r = this.evalSimpleExpression(right, sheetId);
-          const ln = typeof l === 'number' ? l : Number(l);
-          const rn = typeof r === 'number' ? r : Number(r);
-          if (isNaN(ln) || isNaN(rn)) return '#ERROR!';
-          if (ch === '/' && rn === 0) return '#ERROR!';
-          return ch === '*' ? ln * rn : ln / rn;
-        }
-      }
-    }
-
-    // A unary sign on a whole operand, e.g. -(2+3) or -SUM(A1:A2). Checked
-    // after the operator scans, so -5+1 is still an addition of -5 and 1
-    // rather than the negation of 5+1. A plain signed number never reaches
-    // here; Number() took it at the top.
+  /**
+   * A unary sign on a whole operand, e.g. -(2+3) or -SUM(A1:A2). Reached only
+   * when no operator splits the operand, so -5+1 is still an addition of -5
+   * and 1. A plain signed number never reaches here; Number() took it in
+   * evalLeaf.
+   */
+  private evalUnaryOrText(trimmed: string, sheetId: string): string | number {
     if (trimmed.startsWith('-') || trimmed.startsWith('+')) {
       const rest = trimmed.slice(1).trim();
       if (rest) {
@@ -1415,7 +1438,6 @@ export class SpreadsheetModel {
         if (!isNaN(n)) return trimmed.startsWith('-') ? -n : n;
       }
     }
-
     return this.resolveValue(trimmed, sheetId);
   }
 

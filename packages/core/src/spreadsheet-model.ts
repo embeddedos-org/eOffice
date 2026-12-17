@@ -414,11 +414,10 @@ export class SpreadsheetModel {
       }
       case 'IF': {
         const parts = this.splitTopLevelCommas(argsStr);
-        if (parts.length < 3) return '#ERROR!';
+        if (parts.length < 2) return '#ERROR!';
         const condition = this.evalCondition(parts[0].trim(), sheetId);
-        const trueBranch = parts[1].trim();
-        const falseBranch = parts[2].trim();
-        const branch = condition ? trueBranch : falseBranch;
+        if (!condition && parts.length < 3) return false;
+        const branch = condition ? parts[1].trim() : parts[2].trim();
         return this.evalExpression(branch, sheetId);
       }
       case 'CONCATENATE': {

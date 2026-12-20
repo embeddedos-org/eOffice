@@ -947,6 +947,16 @@ export class SpreadsheetModel {
     if (strCriteria.startsWith('<>') || strCriteria.startsWith('!=')) {
       return strValue.toLowerCase() !== strCriteria.slice(2).toLowerCase();
     }
+    // "=x" is the equals operator, the counterpart of "<>x": "=apple" matches
+    // a cell holding apple and "=5" a cell holding 5. Without this the "=" was
+    // part of the text compared below, so nothing matched. What follows the
+    // "=" is matched like criteria with no operator, wildcards included; text
+    // that itself starts with an operator ("=>5") is compared as it is.
+    if (strCriteria.startsWith('=')) {
+      const operand = strCriteria.slice(1);
+      if (/^[<>=!]/.test(operand)) return strValue.toLowerCase() === operand.toLowerCase();
+      return this.matchesCriteria(value, operand);
+    }
     if (strCriteria.includes('*') || strCriteria.includes('?')) {
       const escaped = strCriteria.replace(/([.+^${}()|[\]\\])/g, '\\$1');
       // dotAll ('s'): a cell can hold an embedded line break, and the spreadsheet

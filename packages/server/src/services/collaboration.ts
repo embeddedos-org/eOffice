@@ -146,10 +146,11 @@ export function setupCollaboration(server: http.Server): WebSocketServer {
         room.users.delete(userId);
         broadcast(room, userId, { type: 'user-left', userId });
         if (room.users.size === 0) {
+          // unref: an empty room waiting to be dropped must not hold up shutdown.
           setTimeout(() => {
             const r = rooms.get(currentRoom);
             if (r && r.users.size === 0) rooms.delete(currentRoom);
-          }, 300000);
+          }, 300000).unref();
         }
       }
     });

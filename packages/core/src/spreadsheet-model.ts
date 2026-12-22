@@ -1512,7 +1512,9 @@ export class SpreadsheetModel {
 
     let maxRow = -1;
     let maxCol = -1;
-    for (const key of Object.keys(sheet.cells)) {
+    for (const [key, cell] of Object.entries(sheet.cells)) {
+      // A cleared or only formatted cell is still in the map; it has no data.
+      if (cell.value === '' && !cell.formula) continue;
       const [r, c] = key.split(':').map(Number);
       if (r > maxRow) maxRow = r;
       if (c > maxCol) maxCol = c;

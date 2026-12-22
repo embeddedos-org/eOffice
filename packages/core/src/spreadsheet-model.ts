@@ -1223,6 +1223,13 @@ export class SpreadsheetModel {
       return isNaN(n) ? String(v) : n;
     }
 
+    // A trailing "%" divides by 100: 20%, A1%, (1+2)%. A token gets here only
+    // when no other operator is left in it.
+    if (token.length > 1 && token.endsWith('%')) {
+      const n = Number(this.evalSimpleExpression(token.slice(0, -1), sheetId));
+      if (!isNaN(n)) return n / 100;
+    }
+
     return token;
   }
 

@@ -431,18 +431,14 @@ export class SpreadsheetModel {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 3) return '#ERROR!';
         const searchVal = this.resolveValue(parts[0].trim(), sheetId);
-        const rangeMatch = parts[1].trim().match(/^([A-Z]+\d+):([A-Z]+\d+)$/i);
-        if (!rangeMatch) return '#ERROR!';
+        const target = this.rangeTarget(parts[1], sheetId);
+        if (target.kind === 'ref-error') return '#REF!';
+        if (target.kind !== 'range') return '#ERROR!';
         const colIndex = this.lookupIndex(this.resolveValue(parts[2].trim(), sheetId));
         if (colIndex === null) return '#VALUE!';
         const exactMatch = parts.length > 3 ? this.resolveValue(parts[3].trim(), sheetId) === 0 : true;
 
-        const start = this.parseCellRef(rangeMatch[1]);
-        const end = this.parseCellRef(rangeMatch[2]);
-        if (!start || !end) return '#ERROR!';
-
-        const sheet = this.getSheet(sheetId);
-        if (!sheet) return '#REF!';
+        const { sheet, start, end } = target;
 
         for (let r = start.row; r <= end.row; r++) {
           const cell = sheet.cells[this.cellKey(r, start.col)];
@@ -465,17 +461,13 @@ export class SpreadsheetModel {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 3) return '#ERROR!';
         const searchVal = this.resolveValue(parts[0].trim(), sheetId);
-        const rangeMatch = parts[1].trim().match(/^([A-Z]+\d+):([A-Z]+\d+)$/i);
-        if (!rangeMatch) return '#ERROR!';
+        const target = this.rangeTarget(parts[1], sheetId);
+        if (target.kind === 'ref-error') return '#REF!';
+        if (target.kind !== 'range') return '#ERROR!';
         const rowIndex = this.lookupIndex(this.resolveValue(parts[2].trim(), sheetId));
         if (rowIndex === null) return '#VALUE!';
 
-        const start = this.parseCellRef(rangeMatch[1]);
-        const end = this.parseCellRef(rangeMatch[2]);
-        if (!start || !end) return '#ERROR!';
-
-        const sheet = this.getSheet(sheetId);
-        if (!sheet) return '#REF!';
+        const { sheet, start, end } = target;
 
         for (let c = start.col; c <= end.col; c++) {
           const cell = sheet.cells[this.cellKey(start.row, c)];
@@ -495,18 +487,14 @@ export class SpreadsheetModel {
       case 'INDEX': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 3) return '#ERROR!';
-        const rangeMatch = parts[0].trim().match(/^([A-Z]+\d+):([A-Z]+\d+)$/i);
-        if (!rangeMatch) return '#ERROR!';
+        const target = this.rangeTarget(parts[0], sheetId);
+        if (target.kind === 'ref-error') return '#REF!';
+        if (target.kind !== 'range') return '#ERROR!';
         const rowIdx = this.lookupIndex(this.resolveValue(parts[1].trim(), sheetId));
         const colIdx = this.lookupIndex(this.resolveValue(parts[2].trim(), sheetId));
         if (rowIdx === null || colIdx === null) return '#VALUE!';
 
-        const start = this.parseCellRef(rangeMatch[1]);
-        const end = this.parseCellRef(rangeMatch[2]);
-        if (!start || !end) return '#ERROR!';
-
-        const sheet = this.getSheet(sheetId);
-        if (!sheet) return '#REF!';
+        const { sheet, start, end } = target;
         const targetRow = start.row + rowIdx - 1;
         const targetCol = start.col + colIdx - 1;
         if (targetRow > end.row || targetCol > end.col) return '#REF!';
@@ -520,15 +508,11 @@ export class SpreadsheetModel {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 2) return '#ERROR!';
         const searchVal = this.resolveValue(parts[0].trim(), sheetId);
-        const rangeMatch = parts[1].trim().match(/^([A-Z]+\d+):([A-Z]+\d+)$/i);
-        if (!rangeMatch) return '#ERROR!';
+        const target = this.rangeTarget(parts[1], sheetId);
+        if (target.kind === 'ref-error') return '#REF!';
+        if (target.kind !== 'range') return '#ERROR!';
 
-        const start = this.parseCellRef(rangeMatch[1]);
-        const end = this.parseCellRef(rangeMatch[2]);
-        if (!start || !end) return '#ERROR!';
-
-        const sheet = this.getSheet(sheetId);
-        if (!sheet) return '#REF!';
+        const { sheet, start, end } = target;
 
         const isColumn = start.col === end.col;
         const limit = isColumn ? end.row - start.row + 1 : end.col - start.col + 1;
@@ -762,13 +746,10 @@ export class SpreadsheetModel {
       case 'COUNTBLANK': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 1) return '#ERROR!';
-        const rangeMatch = parts[0].trim().match(/^([A-Z]+\d+):([A-Z]+\d+)$/i);
-        if (!rangeMatch) return '#ERROR!';
-        const start = this.parseCellRef(rangeMatch[1]);
-        const end = this.parseCellRef(rangeMatch[2]);
-        if (!start || !end) return '#ERROR!';
-        const sheet = this.getSheet(sheetId);
-        if (!sheet) return '#REF!';
+        const target = this.rangeTarget(parts[0], sheetId);
+        if (target.kind === 'ref-error') return '#REF!';
+        if (target.kind !== 'range') return '#ERROR!';
+        const { sheet, start, end } = target;
         let blankCount = 0;
         for (let r = start.row; r <= end.row; r++) {
           for (let c = start.col; c <= end.col; c++) {

@@ -166,9 +166,12 @@ function htmlToMarkdown(html: string): string {
     .replace(/<em\b[^>]*>(.*?)<\/em>/gi, '*$1*')
     .replace(/<i\b[^>]*>(.*?)<\/i>/gi, '*$1*')
     .replace(/<u\b[^>]*>(.*?)<\/u>/gi, '__$1__')
-    .replace(/<a\s+href="([^"]*)"[^>]*>(.*?)<\/a>/gi, '[$2]($1)')
-    .replace(/<img\s+src="([^"]*)"[^>]*alt="([^"]*)"[^>]*\/?>/gi, '![$2]($1)')
-    .replace(/<img\s+src="([^"]*)"[^>]*\/?>/gi, '![]($1)')
+    .replace(/<a\b[^>]*?\shref="([^"]*)"[^>]*>(.*?)<\/a>/gi, '[$2]($1)')
+    .replace(/<img\b[^>]*>/gi, (tag) => {
+      const src = /\ssrc="([^"]*)"/i.exec(tag)?.[1];
+      const alt = /\salt="([^"]*)"/i.exec(tag)?.[1] ?? '';
+      return src ? `![${alt}](${src})` : '';
+    })
     .replace(/<blockquote\b[^>]*>(.*?)<\/blockquote>/gi, '> $1\n\n')
     .replace(/<code\b[^>]*>(.*?)<\/code>/gi, '`$1`')
     .replace(/<pre\b[^>]*>(.*?)<\/pre>/gi, '```\n$1\n```\n\n')

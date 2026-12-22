@@ -53,6 +53,14 @@ const upload = multer({
 
 export const driveRouter = Router();
 
+/** True for the root (null) and for a folder of this user that is not in the trash. */
+function isUsableParent(parentId: unknown, userId: string): boolean {
+  if (parentId === null) return true;
+  if (typeof parentId !== 'string') return false;
+  const parent = store.get(parentId);
+  return !!parent && parent.type === 'folder' && parent.ownerId === userId && !parent.deleted;
+}
+
 // List all files (exclude deleted)
 driveRouter.get('/', (req: Request, res: Response) => {
   const userId = (req as AuthRequest).user?.id;
@@ -105,6 +113,11 @@ driveRouter.post('/upload', upload.single('file'), (req: Request, res: Response)
   if (!file) { res.status(400).json({ error: 'No file provided' }); return; }
 
   const parentId = req.body.parentId || null;
+  if (!isUsableParent(parentId, userId)) {
+    fs.unlinkSync(file.path); // multer has already saved the upload
+    res.status(400).json({ error: 'Parent folder not found' });
+    return;
+  }
   const now = new Date();
 
   const driveFile: DriveFile = {
@@ -155,6 +168,11 @@ driveRouter.post('/', (req: Request, res: Response) => {
 
   const nameErr = validateStringLength(name, 'name', MAX_TITLE_LENGTH);
   if (nameErr) { res.status(400).json({ error: nameErr }); return; }
+
+  if (!isUsableParent(parentId ?? null, userId)) {
+    res.status(400).json({ error: 'Parent folder not found' });
+    return;
+  }
 
   const now = new Date();
   const file: DriveFile = {

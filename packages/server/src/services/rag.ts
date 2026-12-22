@@ -49,9 +49,10 @@ export class RAGService {
     return text
       .toLowerCase()
       .replace(/<[^>]*>/g, ' ')
-      .replace(/[^a-z0-9\s]/g, ' ')
+      .normalize('NFC')
+      .replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ')
       .split(/\s+/)
-      .filter(word => word.length > 2 && !STOPWORDS.has(word));
+      .filter(word => word && !STOPWORDS.has(word) && !/^[a-z]$/.test(word));
   }
 
   // Compute term frequency
@@ -113,6 +114,9 @@ export class RAGService {
         }
         // Partial match
         for (const [docToken, docScore] of docTfidf) {
+          // Two Latin letters are part of too many words to count as a match
+          const shorter = docToken.length < qToken.length ? docToken : qToken;
+          if (/^[a-z0-9]{1,2}$/.test(shorter)) continue;
           if (docToken.includes(qToken) || qToken.includes(docToken)) {
             score += docScore * 3;
           }

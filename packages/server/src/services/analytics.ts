@@ -78,6 +78,16 @@ function ensureToday(): void {
   }
 }
 
+// Losing a statistic must not fail the request or, from the timer, end the
+// process. FileStore.set() has logged the error.
+function saveQuietly<T>(target: FileStore<T>, key: string, value: T): void {
+  try {
+    target.set(key, value);
+  } catch {
+    // best effort
+  }
+}
+
 // --- Public API ---
 export function trackEvent(event: Omit<AnalyticsEvent, 'id' | 'timestamp'>): void {
   ensureToday();
@@ -124,7 +134,7 @@ export function trackCrash(report: Omit<CrashReport, 'id' | 'timestamp'>): void 
     id: `crash-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     timestamp: new Date().toISOString(),
   };
-  crashStore.set(fullReport.id, fullReport);
+  saveQuietly(crashStore, fullReport.id, fullReport);
   trackEvent({ type: 'crash', app: report.app, action: 'crash', userId: report.userId, metadata: { error: report.error } });
 }
 
@@ -202,7 +212,7 @@ export function getDashboard(): Record<string, unknown> {
 // --- Flush to disk ---
 function flushEvents(): void {
   for (const event of eventBuffer) {
-    eventStore.set(event.id, event);
+    saveQuietly(eventStore, event.id, event);
   }
   eventBuffer = [];
 }
@@ -221,7 +231,7 @@ function flushStats(): void {
     featureUsage: todayStats.featureUsage,
     topActions: todayStats.topActions,
   };
-  statsStore.set(todayStats.date, serialized as any);
+  saveQuietly(statsStore, todayStats.date, serialized as any);
 }
 
 // Periodic flush

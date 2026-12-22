@@ -494,11 +494,11 @@ export class SpreadsheetModel {
       }
       case 'INDEX': {
         const parts = this.splitTopLevelCommas(argsStr);
-        if (parts.length < 3) return '#ERROR!';
+        if (parts.length < 2) return '#ERROR!';
         const rangeMatch = parts[0].trim().match(/^([A-Z]+\d+):([A-Z]+\d+)$/i);
         if (!rangeMatch) return '#ERROR!';
-        const rowIdx = this.lookupIndex(this.resolveValue(parts[1].trim(), sheetId));
-        const colIdx = this.lookupIndex(this.resolveValue(parts[2].trim(), sheetId));
+        let rowIdx = this.lookupIndex(this.resolveValue(parts[1].trim(), sheetId));
+        let colIdx = parts.length > 2 ? this.lookupIndex(this.resolveValue(parts[2].trim(), sheetId)) : 1;
         if (rowIdx === null || colIdx === null) return '#VALUE!';
 
         const start = this.parseCellRef(rangeMatch[1]);
@@ -507,6 +507,8 @@ export class SpreadsheetModel {
 
         const sheet = this.getSheet(sheetId);
         if (!sheet) return '#REF!';
+        // With one index, a one-row range counts along its columns.
+        if (parts.length === 2 && start.row === end.row) [rowIdx, colIdx] = [1, rowIdx];
         const targetRow = start.row + rowIdx - 1;
         const targetCol = start.col + colIdx - 1;
         if (targetRow > end.row || targetCol > end.col) return '#REF!';

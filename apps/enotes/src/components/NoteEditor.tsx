@@ -38,6 +38,15 @@ function renderMarkdown(text: string): string {
   html = html.replace(/^- (.*)/gm, '<li>$1</li>');
   html = html.replace(/(<li>.*<\/li>\n?)+/g, (m) => `<ul>${m}</ul>`);
 
+  // Images — only web addresses and the data URLs that Insert Image writes.
+  // The base64 padding is optional in a data URL. It is dropped because
+  // sanitizeHtml can take text such as "onAb=" for an event handler.
+  html = html.replace(/!\[([^\]]*)\]\(([^)\s"]+)\)/g, (match, alt, url) => {
+    if (!/^(https?:\/\/|data:image\/[\w.+-]+;base64,[A-Za-z0-9+/]+=*$)/i.test(url)) return match;
+    const src = url.startsWith('data:') ? url.replace(/=+$/, '') : url;
+    return `<img src="${src}" alt="${alt.replace(/"/g, '&quot;')}" style="max-width:100%"/>`;
+  });
+
   // Links — only allow safe URL schemes
   html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_match, text, url) => {
     if (/^(https?:|mailto:)/i.test(url)) {

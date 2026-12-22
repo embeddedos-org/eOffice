@@ -659,9 +659,9 @@ export class SpreadsheetModel {
       case 'DATE': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 3) return '#ERROR!';
-        const y = Number(this.resolveValue(parts[0].trim(), sheetId));
-        const m = Number(this.resolveValue(parts[1].trim(), sheetId));
-        const d = Number(this.resolveValue(parts[2].trim(), sheetId));
+        const y = Number(this.evalSimpleExpression(parts[0].trim(), sheetId));
+        const m = Number(this.evalSimpleExpression(parts[1].trim(), sheetId));
+        const d = Number(this.evalSimpleExpression(parts[2].trim(), sheetId));
         if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) return '#VALUE!';
         // A month or day outside its range carries into the next field, so
         // DATE(2024,13,1) is 2025-01-01 and DATE(2024,2,30) is 2024-03-01.
@@ -677,38 +677,38 @@ export class SpreadsheetModel {
       case 'ROUND': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 1) return '#ERROR!';
-        const num = Number(this.resolveValue(parts[0].trim(), sheetId));
-        const digits = parts.length > 1 ? Number(this.resolveValue(parts[1].trim(), sheetId)) : 0;
+        const num = Number(this.evalSimpleExpression(parts[0].trim(), sheetId));
+        const digits = parts.length > 1 ? Number(this.evalSimpleExpression(parts[1].trim(), sheetId)) : 0;
         if (isNaN(num)) return '#ERROR!';
         return this.roundTo(num, digits, 'round');
       }
       case 'ROUNDUP': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 1) return '#ERROR!';
-        const num = Number(this.resolveValue(parts[0].trim(), sheetId));
-        const digits = parts.length > 1 ? Number(this.resolveValue(parts[1].trim(), sheetId)) : 0;
+        const num = Number(this.evalSimpleExpression(parts[0].trim(), sheetId));
+        const digits = parts.length > 1 ? Number(this.evalSimpleExpression(parts[1].trim(), sheetId)) : 0;
         if (isNaN(num)) return '#ERROR!';
         return this.roundTo(num, digits, 'up');
       }
       case 'ROUNDDOWN': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 1) return '#ERROR!';
-        const num = Number(this.resolveValue(parts[0].trim(), sheetId));
-        const digits = parts.length > 1 ? Number(this.resolveValue(parts[1].trim(), sheetId)) : 0;
+        const num = Number(this.evalSimpleExpression(parts[0].trim(), sheetId));
+        const digits = parts.length > 1 ? Number(this.evalSimpleExpression(parts[1].trim(), sheetId)) : 0;
         if (isNaN(num)) return '#ERROR!';
         return this.roundTo(num, digits, 'down');
       }
       case 'ABS': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 1) return '#ERROR!';
-        const num = Number(this.resolveValue(parts[0].trim(), sheetId));
+        const num = Number(this.evalSimpleExpression(parts[0].trim(), sheetId));
         if (isNaN(num)) return '#ERROR!';
         return Math.abs(num);
       }
       case 'SQRT': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 1) return '#ERROR!';
-        const num = Number(this.resolveValue(parts[0].trim(), sheetId));
+        const num = Number(this.evalSimpleExpression(parts[0].trim(), sheetId));
         if (isNaN(num) || num < 0) return '#ERROR!';
         return Math.sqrt(num);
       }
@@ -716,16 +716,16 @@ export class SpreadsheetModel {
       case 'POW': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 2) return '#ERROR!';
-        const base = Number(this.resolveValue(parts[0].trim(), sheetId));
-        const exp = Number(this.resolveValue(parts[1].trim(), sheetId));
+        const base = Number(this.evalSimpleExpression(parts[0].trim(), sheetId));
+        const exp = Number(this.evalSimpleExpression(parts[1].trim(), sheetId));
         if (isNaN(base) || isNaN(exp)) return '#ERROR!';
         return Math.pow(base, exp);
       }
       case 'MOD': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 2) return '#ERROR!';
-        const num = Number(this.resolveValue(parts[0].trim(), sheetId));
-        const divisor = Number(this.resolveValue(parts[1].trim(), sheetId));
+        const num = Number(this.evalSimpleExpression(parts[0].trim(), sheetId));
+        const divisor = Number(this.evalSimpleExpression(parts[1].trim(), sheetId));
         if (isNaN(num) || isNaN(divisor) || divisor === 0) return '#ERROR!';
         // A spreadsheet MOD takes the sign of the divisor (MOD(-3, 2) is 1);
         // JavaScript's % takes the sign of the dividend (-3 % 2 is -1).
@@ -735,7 +735,7 @@ export class SpreadsheetModel {
       case 'INT': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 1) return '#ERROR!';
-        const num = Number(this.resolveValue(parts[0].trim(), sheetId));
+        const num = Number(this.evalSimpleExpression(parts[0].trim(), sheetId));
         if (isNaN(num)) return '#ERROR!';
         return Math.floor(num);
       }

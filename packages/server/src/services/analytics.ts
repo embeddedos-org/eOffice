@@ -49,7 +49,7 @@ const crashStore = new FileStore<CrashReport>(path.join(ANALYTICS_DIR, 'crashes'
 const statsStore = new FileStore<{ date: string; uniqueUsers: string[]; totalEvents: number; pageViews: number; featureUses: number; apiCalls: number; errors: number; crashes: number; appUsage: Record<string, number>; featureUsage: Record<string, number>; topActions: Record<string, number> }>(path.join(ANALYTICS_DIR, 'daily-stats'));
 
 // --- In-Memory Counters (flushed periodically) ---
-let todayStats: DailyStats = createEmptyStats();
+let todayStats: DailyStats = loadToday();
 let eventBuffer: AnalyticsEvent[] = [];
 const FLUSH_INTERVAL = 60000; // 1 minute
 const MAX_BUFFER = 100;
@@ -67,6 +67,21 @@ function createEmptyStats(): DailyStats {
     appUsage: {},
     featureUsage: {},
     topActions: {},
+  };
+}
+
+/** Continue the day's counters after a restart; flushStats() overwrites the saved copy. */
+function loadToday(): DailyStats {
+  const stats = createEmptyStats();
+  const saved = statsStore.get(stats.date);
+  if (!saved) return stats;
+  return {
+    ...stats,
+    ...saved,
+    uniqueUsers: new Set(saved.uniqueUsers),
+    appUsage: Object.assign(stats.appUsage, saved.appUsage),
+    featureUsage: Object.assign(stats.featureUsage, saved.featureUsage),
+    topActions: Object.assign(stats.topActions, saved.topActions),
   };
 }
 
@@ -160,10 +175,11 @@ export function getDashboard(): Record<string, unknown> {
   const stats7d = getStats(7);
   const total7d = stats7d.reduce((acc, s: any) => ({
     events: acc.events + s.totalEvents,
-    users: acc.users + (s.uniqueUsers?.length || 0),
     errors: acc.errors + s.errors,
     crashes: acc.crashes + s.crashes,
-  }), { events: 0, users: 0, errors: 0, crashes: 0 });
+  }), { events: 0, errors: 0, crashes: 0 });
+  // A user active on several days is still one user
+  const users7d = new Set(stats7d.flatMap((s: any) => s.uniqueUsers || [])).size;
 
   // Sort feature usage
   const featureRanking = Object.entries(todayStats.featureUsage)
@@ -186,7 +202,7 @@ export function getDashboard(): Record<string, unknown> {
       errors: todayStats.errors,
       crashes: todayStats.crashes,
     },
-    last7Days: total7d,
+    last7Days: { ...total7d, users: users7d },
     appRanking,
     featureRanking,
     recentCrashes: getCrashes(10),

@@ -195,6 +195,9 @@ function htmlToWordXml(html: string): string {
     .replace(/<\/p>/gi, '\n\n')
     .replace(/<\/div>/gi, '\n')
     .replace(/<\/li>/gi, '\n')
+    // One line per table row, with a tab between the cells.
+    .replace(/<\/t[dh]>\s*(?=<t[dh]\b)/gi, '\t')
+    .replace(/<table\b[^>]*>|<\/tr>|<\/table>/gi, '\n')
     .split(/\n+/)
     .filter((l) => l.trim());
 
@@ -222,7 +225,7 @@ function htmlToWordXml(html: string): string {
       if (part === '{{B_END}}') { bold = false; continue; }
       if (part === '{{I_START}}') { italic = true; continue; }
       if (part === '{{I_END}}') { italic = false; continue; }
-      if (!part.trim()) continue;
+      if (!part.trim() && !part.includes('\t')) continue;
 
       let rPr = '';
       if (bold || italic) {
@@ -233,7 +236,9 @@ function htmlToWordXml(html: string): string {
       }
       // `part` is still HTML text (&amp;, &lt;, &nbsp;); decode it so that
       // escXml writes each character once instead of escaping the entity.
-      runs.push(`<w:r>${rPr}<w:t xml:space="preserve">${escXml(decodeHtmlEntities(part))}</w:t></w:r>`);
+      const content = escXml(decodeHtmlEntities(part))
+        .replace(/\t/g, '</w:t><w:tab/><w:t xml:space="preserve">');
+      runs.push(`<w:r>${rPr}<w:t xml:space="preserve">${content}</w:t></w:r>`);
     }
 
     if (runs.length > 0) {

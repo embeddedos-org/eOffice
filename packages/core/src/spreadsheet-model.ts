@@ -596,8 +596,8 @@ export class SpreadsheetModel {
       case 'LEFT': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 1) return '#ERROR!';
-        const text = String(this.resolveValue(parts[0].trim(), sheetId));
-        const rawCount = parts.length > 1 ? this.resolveValue(parts[1].trim(), sheetId) : 1;
+        const text = String(this.evalSimpleExpression(parts[0].trim(), sheetId));
+        const rawCount = parts.length > 1 ? this.evalSimpleExpression(parts[1].trim(), sheetId) : 1;
         const countError = this.charCountError(rawCount);
         if (countError !== null) return countError;
         return text.substring(0, Number(rawCount));
@@ -605,8 +605,8 @@ export class SpreadsheetModel {
       case 'RIGHT': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 1) return '#ERROR!';
-        const text = String(this.resolveValue(parts[0].trim(), sheetId));
-        const rawCount = parts.length > 1 ? this.resolveValue(parts[1].trim(), sheetId) : 1;
+        const text = String(this.evalSimpleExpression(parts[0].trim(), sheetId));
+        const rawCount = parts.length > 1 ? this.evalSimpleExpression(parts[1].trim(), sheetId) : 1;
         const countError = this.charCountError(rawCount);
         if (countError !== null) return countError;
         return text.substring(text.length - Number(rawCount));
@@ -614,9 +614,9 @@ export class SpreadsheetModel {
       case 'MID': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 3) return '#ERROR!';
-        const text = String(this.resolveValue(parts[0].trim(), sheetId));
-        const startPos = Number(this.resolveValue(parts[1].trim(), sheetId));
-        const rawCount = this.resolveValue(parts[2].trim(), sheetId);
+        const text = String(this.evalSimpleExpression(parts[0].trim(), sheetId));
+        const startPos = Number(this.evalSimpleExpression(parts[1].trim(), sheetId));
+        const rawCount = this.evalSimpleExpression(parts[2].trim(), sheetId);
         const countError = this.charCountError(rawCount);
         if (countError !== null) return countError;
         const numChars = Number(rawCount);
@@ -645,7 +645,7 @@ export class SpreadsheetModel {
       case 'PROPER': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 1) return '#ERROR!';
-        const text = String(this.resolveValue(parts[0].trim(), sheetId));
+        const text = String(this.evalSimpleExpression(parts[0].trim(), sheetId));
         // \p{L} (Unicode letter) rather than [a-zA-Z]: an ASCII-only class splits
         // "nino"-style words at their accented letter, so PROPER("nino") with a tilde
         // would return "NinO". The /u flag is required for \p{...} to be a property escape.
@@ -784,9 +784,9 @@ export class SpreadsheetModel {
       case 'SUBSTITUTE': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 3) return '#ERROR!';
-        const text = String(this.resolveValue(parts[0].trim(), sheetId));
-        const oldText = String(this.resolveValue(parts[1].trim(), sheetId));
-        const newText = String(this.resolveValue(parts[2].trim(), sheetId));
+        const text = String(this.evalSimpleExpression(parts[0].trim(), sheetId));
+        const oldText = String(this.evalSimpleExpression(parts[1].trim(), sheetId));
+        const newText = String(this.evalSimpleExpression(parts[2].trim(), sheetId));
         // An empty old_text matches nothing; split('') would put newText
         // between every character.
         if (oldText === '') return text;
@@ -796,9 +796,9 @@ export class SpreadsheetModel {
       case 'SEARCH': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 2) return '#ERROR!';
-        const findText = String(this.resolveValue(parts[0].trim(), sheetId));
-        const withinText = String(this.resolveValue(parts[1].trim(), sheetId));
-        const startNum = parts.length > 2 ? Number(this.resolveValue(parts[2].trim(), sheetId)) - 1 : 0;
+        const findText = String(this.evalSimpleExpression(parts[0].trim(), sheetId));
+        const withinText = String(this.evalSimpleExpression(parts[1].trim(), sheetId));
+        const startNum = parts.length > 2 ? Number(this.evalSimpleExpression(parts[2].trim(), sheetId)) - 1 : 0;
         // Number('abc') is NaN, and NaN < 0 is false, so a nonnumeric start_num
         // would reach indexOf, which coerces it to 0 and reports a match.
         // Infinity is rejected here too rather than left to indexOf's -1.
@@ -811,8 +811,8 @@ export class SpreadsheetModel {
       case 'TEXT': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 2) return '#ERROR!';
-        const val = this.resolveValue(parts[0].trim(), sheetId);
-        const format = String(this.resolveValue(parts[1].trim(), sheetId));
+        const val = this.evalSimpleExpression(parts[0].trim(), sheetId);
+        const format = String(this.evalSimpleExpression(parts[1].trim(), sheetId));
         if (format === '0.00') return Number(val).toFixed(2);
         if (format === '0%') return (Number(val) * 100).toFixed(0) + '%';
         if (format === '0.00%') return (Number(val) * 100).toFixed(2) + '%';
@@ -1183,7 +1183,7 @@ export class SpreadsheetModel {
       const slots = this.rangeSlots(`${token}:${single[1]}`, sheetId);
       if (slots.length === 0 || slots[0] === null) return '';
     }
-    return String(this.resolveValue(token, sheetId));
+    return String(this.evalSimpleExpression(token, sheetId));
   }
 
   private resolveValue(token: string, sheetId: string): string | number {

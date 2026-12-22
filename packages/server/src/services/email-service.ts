@@ -69,6 +69,11 @@ export class EmailService {
     this.connectSmtp();
   }
 
+  /** False once the IMAP server or the network has closed the connection. */
+  isConnected(): boolean {
+    return this.imapClient?.usable === true;
+  }
+
   async disconnect(): Promise<void> {
     if (this.imapClient) {
       await this.imapClient.logout();
@@ -90,6 +95,10 @@ export class EmailService {
         pass: this.account.password,
       },
       logger: false,
+    });
+    // Without a listener, a dropped connection would end the whole process
+    this.imapClient.on('error', (err: Error) => {
+      console.error('IMAP connection error:', err.message);
     });
     await this.imapClient.connect();
   }
@@ -116,6 +125,7 @@ export class EmailService {
         auth: { user: this.account.email, pass: this.account.password },
         logger: false,
       });
+      testImap.on('error', () => {}); // connect() rejects as well
       await testImap.connect();
       result.imap = true;
       await testImap.logout();

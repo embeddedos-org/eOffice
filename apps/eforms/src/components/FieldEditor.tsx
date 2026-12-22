@@ -61,9 +61,12 @@ export default function FieldEditor({ field, fields, onUpdate }: FieldEditorProp
           <textarea
             value={field.options.join('\n')}
             onChange={(e) =>
-              onUpdate(field.id, {
-                options: e.target.value.split('\n').filter(Boolean),
-              })
+              onUpdate(field.id, { options: e.target.value.split('\n') })
+            }
+            // Empty lines go away when the field is left. Removing them while
+            // typing would undo every press of Enter.
+            onBlur={() =>
+              onUpdate(field.id, { options: field.options.filter(Boolean) })
             }
           />
         </label>

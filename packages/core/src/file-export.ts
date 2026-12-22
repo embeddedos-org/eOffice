@@ -169,7 +169,10 @@ function htmlToMarkdown(html: string): string {
     .replace(/<a\s+href="([^"]*)"[^>]*>(.*?)<\/a>/gi, '[$2]($1)')
     .replace(/<img\s+src="([^"]*)"[^>]*alt="([^"]*)"[^>]*\/?>/gi, '![$2]($1)')
     .replace(/<img\s+src="([^"]*)"[^>]*\/?>/gi, '![]($1)')
-    .replace(/<blockquote\b[^>]*>(.*?)<\/blockquote>/gi, '> $1\n\n')
+    .replace(/<blockquote\b[^>]*>(.*?)<\/blockquote>/gis, (_tag, quote: string) => {
+      const lines = quote.replace(/<\/p>\s*<p\b[^>]*>/gi, '\n\n').replace(/<br\s*\/?>/gi, '\n').trim();
+      return `> ${lines.replace(/\n/g, '\n> ')}\n\n`;
+    })
     .replace(/<code\b[^>]*>(.*?)<\/code>/gi, '`$1`')
     .replace(/<pre\b[^>]*>(.*?)<\/pre>/gi, '```\n$1\n```\n\n')
     .replace(/<li\b[^>]*>(.*?)<\/li>/gi, '- $1\n')

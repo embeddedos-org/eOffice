@@ -297,7 +297,10 @@ export class EmailService {
     if (!this.imapClient) throw new Error('Not connected');
     const lock = await this.imapClient.getMailboxLock(fromFolder);
     try {
-      await this.imapClient.messageMove({ uid }, toFolder, { uid: true });
+      // ImapFlow reports a refused move by returning false, it does not throw
+      if (!await this.imapClient.messageMove({ uid }, toFolder, { uid: true })) {
+        throw new Error(`Could not move message to ${toFolder}`);
+      }
     } finally {
       lock.release();
     }
@@ -373,15 +376,17 @@ export class EmailService {
 
   async moveToTrash(folder: string, uid: number): Promise<void> {
     if (!this.imapClient) throw new Error('Not connected');
+    // The server says which folder is its trash ("Deleted Items" on Outlook)
+    const special = (await this.imapClient.list()).find((mb) => mb.specialUse === '\\Trash')?.path;
+    const candidates = special ? [special] : ['[Gmail]/Trash', 'Trash'];
+
     const lock = await this.imapClient.getMailboxLock(folder);
     try {
-      await this.imapClient.messageMove({ uid }, '[Gmail]/Trash', { uid: true });
-    } catch {
-      try {
-        await this.imapClient.messageMove({ uid }, 'Trash', { uid: true });
-      } catch {
-        await this.imapClient.messageFlagsAdd({ uid }, ['\\Deleted'], { uid: true });
+      for (const trash of candidates) {
+        // A refused move returns false, it does not throw
+        if (await this.imapClient.messageMove({ uid }, trash, { uid: true })) return;
       }
+      await this.imapClient.messageFlagsAdd({ uid }, ['\\Deleted'], { uid: true });
     } finally {
       lock.release();
     }

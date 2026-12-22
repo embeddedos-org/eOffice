@@ -557,7 +557,7 @@ export class SpreadsheetModel {
           if (key !== null && this.matchesCriteria(key, criteria)) {
             const val = i < sumRange.length ? sumRange[i] : null;
             if (val === null) continue;
-            total += typeof val === 'number' ? val : (isNaN(Number(val)) ? 0 : Number(val));
+            total += typeof val === 'number' ? val : 0;
           }
         }
         return total;
@@ -587,8 +587,7 @@ export class SpreadsheetModel {
           if (key !== null && this.matchesCriteria(key, criteria)) {
             const val = i < avgRange.length ? avgRange[i] : null;
             if (val === null) continue;
-            const num = typeof val === 'number' ? val : Number(val);
-            if (!isNaN(num)) { total += num; count++; }
+            if (typeof val === 'number') { total += val; count++; }
           }
         }
         return count > 0 ? total / count : '#DIV/0!';
@@ -981,8 +980,7 @@ export class SpreadsheetModel {
         slots.push(null);
         continue;
       }
-      const num = Number(v);
-      slots.push(isNaN(num) ? String(v) : num);
+      slots.push(this.numberOrText(v));
     }
     return slots;
   }
@@ -1136,6 +1134,15 @@ export class SpreadsheetModel {
     return values;
   }
 
+  /**
+   * A cell value as a number when it is written as a decimal number, and as
+   * text otherwise. Number() alone also accepts "0x10", "Infinity" and blanks.
+   */
+  private numberOrText(v: string | number): string | number {
+    if (typeof v === 'number') return v;
+    return /^\s*[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?\s*$/i.test(v) ? Number(v) : v;
+  }
+
   private expandRange(
     startRef: string,
     endRef: string,
@@ -1158,8 +1165,7 @@ export class SpreadsheetModel {
           // A cell with no content (deleted, or only formatted) or a
           // formula that returned "" is blank: Number('') would be 0.
           if (v === '') continue;
-          const num = Number(v);
-          values.push(isNaN(num) ? String(v) : num);
+          values.push(this.numberOrText(v));
         }
       }
     }

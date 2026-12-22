@@ -34,7 +34,14 @@ ebotRouter.post('/chat', async (req: Request, res: Response) => {
 // POST /api/ebot/complete — Text completion/autocomplete
 ebotRouter.post('/complete', async (req: Request, res: Response) => {
   try {
-    const { text, context } = req.body;
+    const { text, context, prompt } = req.body;
+    // A prompt is a full instruction, sent by the eMail app and @eoffice/ebot-client
+    if (prompt) {
+      const { content, ...details } = await aiService.chat([{ role: 'user', content: String(prompt) }]);
+      res.json({ completion: content, response: content, ...details });
+      return;
+    }
+    if (!text) { res.status(400).json({ error: 'text or prompt is required' }); return; }
     const result = await aiService.smartCompose(context || '', text);
     res.json({ completion: result });
   } catch (error) {

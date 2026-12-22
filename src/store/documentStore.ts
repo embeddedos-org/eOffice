@@ -52,6 +52,7 @@ interface DocumentStore {
   hasUnsavedChanges: boolean;
   autoSaveEnabled: boolean;
   autoSaveInterval: number;
+  samplesAdded: boolean;
 
   // Actions
   initializeStore: () => void;
@@ -87,11 +88,14 @@ export const useDocumentStore = create<DocumentStore>()(
       hasUnsavedChanges: false,
       autoSaveEnabled: true,
       autoSaveInterval: 30000,
+      samplesAdded: false,
 
       initializeStore: () => {
-        // Initialize with sample documents if empty
-        const { documents } = get();
-        if (documents.length === 0) {
+        // Add the sample documents on the first start only, so that they do not
+        // come back after the user has deleted every document.
+        const { documents, samplesAdded } = get();
+        if (!samplesAdded) set((state) => { state.samplesAdded = true; });
+        if (documents.length === 0 && !samplesAdded) {
           const sampleDocs: Document[] = [
             {
               id: 'sample_writer_1',
@@ -267,6 +271,6 @@ export const useDocumentStore = create<DocumentStore>()(
         );
       }
     })),
-    { name: 'eoffice-documents', partialize: (state) => ({ documents: state.documents, recentDocuments: state.recentDocuments, autoSaveEnabled: state.autoSaveEnabled }) }
+    { name: 'eoffice-documents', partialize: (state) => ({ documents: state.documents, recentDocuments: state.recentDocuments, autoSaveEnabled: state.autoSaveEnabled, samplesAdded: state.samplesAdded }) }
   )
 );

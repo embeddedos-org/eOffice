@@ -130,7 +130,9 @@ export function trackCrash(report: Omit<CrashReport, 'id' | 'timestamp'>): void 
 
 export function getStats(days: number = 7): Array<Record<string, unknown>> {
   ensureToday();
-  const allStats = statsStore.list();
+  // flushStats() also writes today's record, once a minute. Leave that copy out:
+  // the live counters added below are today's numbers.
+  const pastStats = statsStore.list().filter((s) => s.date !== todayStats.date);
   const todaySerialized = {
     date: todayStats.date,
     uniqueUsers: Array.from(todayStats.uniqueUsers),
@@ -144,7 +146,7 @@ export function getStats(days: number = 7): Array<Record<string, unknown>> {
     featureUsage: todayStats.featureUsage,
     topActions: todayStats.topActions,
   };
-  return [...allStats, todaySerialized]
+  return [...pastStats, todaySerialized]
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, days);
 }

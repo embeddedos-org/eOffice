@@ -973,17 +973,18 @@ export class SpreadsheetModel {
     if (target.kind === 'ref-error') return ['#REF!'];
     if (target.kind === 'empty') return [];
 
-    const slots: (string | number | null)[] = [];
-    for (const cell of this.rangeCells(target)) {
-      const v = cell ? (cell.computedValue !== undefined ? cell.computedValue : cell.value) : '';
-      if (v === '') {
-        // No cell, or one whose content was deleted or only formatted.
-        slots.push(null);
-        continue;
-      }
+    const { start, end } = target;
+    const width = Math.max(0, end.col - start.col + 1);
+    const height = Math.max(0, end.row - start.row + 1);
+    // A slot stays null where there is no cell, or one whose content was
+    // deleted or only formatted.
+    const slots: (string | number | null)[] = new Array(width * height).fill(null);
+    this.eachFilledCell(target, (cell, row, col) => {
+      const v = cell.computedValue !== undefined ? cell.computedValue : cell.value;
+      if (v === '') return;
       const num = Number(v);
-      slots.push(isNaN(num) ? String(v) : num);
-    }
+      slots[(row - start.row) * width + col - start.col] = isNaN(num) ? String(v) : num;
+    });
     return slots;
   }
 
@@ -1005,18 +1006,14 @@ export class SpreadsheetModel {
     }
 
     let count = 0;
-    for (let r = target.start.row; r <= target.end.row; r++) {
-      for (let c = target.start.col; c <= target.end.col; c++) {
-        const cell = target.sheet.cells[this.cellKey(r, c)];
-        if (!cell) continue;
-        if (cell.formula) {
-          count += 1;
-          continue;
-        }
-        const v = cell.computedValue !== undefined ? cell.computedValue : cell.value;
-        if (v !== '' && v !== null && v !== undefined) count += 1;
+    this.eachFilledCell(target, (cell) => {
+      if (cell.formula) {
+        count += 1;
+        return;
       }
-    }
+      const v = cell.computedValue !== undefined ? cell.computedValue : cell.value;
+      if (v !== '' && v !== null && v !== undefined) count += 1;
+    });
     return count;
   }
 
@@ -1052,15 +1049,40 @@ export class SpreadsheetModel {
     return { kind: 'range', sheet, start, end };
   }
 
-  /** The cells a resolved range covers, row-major, undefined where unset. */
-  private rangeCells(target: ResolvedRange): (Cell | undefined)[] {
-    const cells: (Cell | undefined)[] = [];
-    for (let r = target.start.row; r <= target.end.row; r++) {
-      for (let c = target.start.col; c <= target.end.col; c++) {
-        cells.push(target.sheet.cells[this.cellKey(r, c)]);
+  /**
+   * Visit the cells that exist in a resolved range, in row-major order.
+   *
+   * =SUM(A1:A1000000) over two numbers looked up a million keys. When a large
+   * range has more coordinates than the sheet has cells, go through the cells
+   * instead. A range of up to 10,000 coordinates is always looked up directly,
+   * which takes about 2 ms, so it does not pay for listing a large sheet.
+   */
+  private eachFilledCell(
+    target: ResolvedRange,
+    visit: (cell: Cell, row: number, col: number) => void,
+  ): void {
+    const { sheet, start, end } = target;
+    const area = (end.row - start.row + 1) * (end.col - start.col + 1);
+    const keys = area > 10_000 ? Object.keys(sheet.cells) : null;
+
+    if (keys && keys.length < area) {
+      const found: { row: number; col: number; key: string }[] = [];
+      for (const key of keys) {
+        const [row, col] = key.split(':').map(Number);
+        if (row < start.row || row > end.row || col < start.col || col > end.col) continue;
+        found.push({ row, col, key });
+      }
+      found.sort((a, b) => a.row - b.row || a.col - b.col);
+      for (const { row, col, key } of found) visit(sheet.cells[key], row, col);
+      return;
+    }
+
+    for (let row = start.row; row <= end.row; row++) {
+      for (let col = start.col; col <= end.col; col++) {
+        const cell = sheet.cells[this.cellKey(row, col)];
+        if (cell) visit(cell, row, col);
       }
     }
-    return cells;
   }
 
   /**
@@ -1149,20 +1171,15 @@ export class SpreadsheetModel {
     if (!sheet) return [];
 
     const values: (string | number)[] = [];
-    for (let r = start.row; r <= end.row; r++) {
-      for (let c = start.col; c <= end.col; c++) {
-        const cell = sheet.cells[this.cellKey(r, c)];
-        if (cell) {
-          const v =
-            cell.computedValue !== undefined ? cell.computedValue : cell.value;
-          // A cell with no content (deleted, or only formatted) or a
-          // formula that returned "" is blank: Number('') would be 0.
-          if (v === '') continue;
-          const num = Number(v);
-          values.push(isNaN(num) ? String(v) : num);
-        }
-      }
-    }
+    this.eachFilledCell({ kind: 'range', sheet, start, end }, (cell) => {
+      const v =
+        cell.computedValue !== undefined ? cell.computedValue : cell.value;
+      // A cell with no content (deleted, or only formatted) or a
+      // formula that returned "" is blank: Number('') would be 0.
+      if (v === '') return;
+      const num = Number(v);
+      values.push(isNaN(num) ? String(v) : num);
+    });
     return values;
   }
 
@@ -1455,7 +1472,7 @@ export class SpreadsheetModel {
     const row = parseInt(match[2], 10) - 1;
     if (row < 0) return null;
     // Past Number.MAX_SAFE_INTEGER, `r++` stops making progress, so the loops
-    // in rangeCells() and countRangeContent() never advance. COUNTA of such a
+    // in eachFilledCell() never advance. COUNTA of such a
     // reference does not terminate at all; a function that collects cells only
     // escapes after ~10s, when the array it is filling hits its 2^32 length
     // limit and throws. A sheet cannot have a row or column index this large,

@@ -437,9 +437,9 @@ export class SpreadsheetModel {
         if (colIndex === null) return '#VALUE!';
         const exactMatch = parts.length > 3 ? this.resolveValue(parts[3].trim(), sheetId) === 0 : true;
 
-        const start = this.parseCellRef(rangeMatch[1]);
-        const end = this.parseCellRef(rangeMatch[2]);
-        if (!start || !end) return '#ERROR!';
+        const corners = this.rangeCorners(rangeMatch[1], rangeMatch[2]);
+        if (!corners) return '#ERROR!';
+        const { start, end } = corners;
 
         const sheet = this.getSheet(sheetId);
         if (!sheet) return '#REF!';
@@ -470,9 +470,9 @@ export class SpreadsheetModel {
         const rowIndex = this.lookupIndex(this.resolveValue(parts[2].trim(), sheetId));
         if (rowIndex === null) return '#VALUE!';
 
-        const start = this.parseCellRef(rangeMatch[1]);
-        const end = this.parseCellRef(rangeMatch[2]);
-        if (!start || !end) return '#ERROR!';
+        const corners = this.rangeCorners(rangeMatch[1], rangeMatch[2]);
+        if (!corners) return '#ERROR!';
+        const { start, end } = corners;
 
         const sheet = this.getSheet(sheetId);
         if (!sheet) return '#REF!';
@@ -501,9 +501,9 @@ export class SpreadsheetModel {
         const colIdx = this.lookupIndex(this.resolveValue(parts[2].trim(), sheetId));
         if (rowIdx === null || colIdx === null) return '#VALUE!';
 
-        const start = this.parseCellRef(rangeMatch[1]);
-        const end = this.parseCellRef(rangeMatch[2]);
-        if (!start || !end) return '#ERROR!';
+        const corners = this.rangeCorners(rangeMatch[1], rangeMatch[2]);
+        if (!corners) return '#ERROR!';
+        const { start, end } = corners;
 
         const sheet = this.getSheet(sheetId);
         if (!sheet) return '#REF!';
@@ -523,9 +523,9 @@ export class SpreadsheetModel {
         const rangeMatch = parts[1].trim().match(/^([A-Z]+\d+):([A-Z]+\d+)$/i);
         if (!rangeMatch) return '#ERROR!';
 
-        const start = this.parseCellRef(rangeMatch[1]);
-        const end = this.parseCellRef(rangeMatch[2]);
-        if (!start || !end) return '#ERROR!';
+        const corners = this.rangeCorners(rangeMatch[1], rangeMatch[2]);
+        if (!corners) return '#ERROR!';
+        const { start, end } = corners;
 
         const sheet = this.getSheet(sheetId);
         if (!sheet) return '#REF!';
@@ -764,9 +764,9 @@ export class SpreadsheetModel {
         if (parts.length < 1) return '#ERROR!';
         const rangeMatch = parts[0].trim().match(/^([A-Z]+\d+):([A-Z]+\d+)$/i);
         if (!rangeMatch) return '#ERROR!';
-        const start = this.parseCellRef(rangeMatch[1]);
-        const end = this.parseCellRef(rangeMatch[2]);
-        if (!start || !end) return '#ERROR!';
+        const corners = this.rangeCorners(rangeMatch[1], rangeMatch[2]);
+        if (!corners) return '#ERROR!';
+        const { start, end } = corners;
         const sheet = this.getSheet(sheetId);
         if (!sheet) return '#REF!';
         let blankCount = 0;
@@ -1045,11 +1045,10 @@ export class SpreadsheetModel {
       return { kind: 'value' };
     }
 
-    const start = this.parseCellRef(startRef);
-    const end = this.parseCellRef(endRef);
+    const corners = this.rangeCorners(startRef, endRef);
     const sheet = this.getSheet(targetId);
-    if (!start || !end || !sheet) return { kind: 'empty' };
-    return { kind: 'range', sheet, start, end };
+    if (!corners || !sheet) return { kind: 'empty' };
+    return { kind: 'range', sheet, ...corners };
   }
 
   /** The cells a resolved range covers, row-major, undefined where unset. */
@@ -1141,9 +1140,9 @@ export class SpreadsheetModel {
     endRef: string,
     sheetId: string,
   ): (string | number)[] {
-    const start = this.parseCellRef(startRef);
-    const end = this.parseCellRef(endRef);
-    if (!start || !end) return [];
+    const corners = this.rangeCorners(startRef, endRef);
+    if (!corners) return [];
+    const { start, end } = corners;
 
     const sheet = this.getSheet(sheetId);
     if (!sheet) return [];
@@ -1462,6 +1461,23 @@ export class SpreadsheetModel {
     // so the reference is refused here, where every range path parses its ends.
     if (!Number.isSafeInteger(row) || !Number.isSafeInteger(col)) return null;
     return { col, row };
+  }
+
+  /**
+   * The top-left and bottom-right cells of the range between two references.
+   * A3:A1 and B1:A3 name the same blocks as A1:A3 and A1:B3.
+   */
+  private rangeCorners(
+    from: string,
+    to: string,
+  ): { start: { row: number; col: number }; end: { row: number; col: number } } | null {
+    const a = this.parseCellRef(from);
+    const b = this.parseCellRef(to);
+    if (!a || !b) return null;
+    return {
+      start: { row: Math.min(a.row, b.row), col: Math.min(a.col, b.col) },
+      end: { row: Math.max(a.row, b.row), col: Math.max(a.col, b.col) },
+    };
   }
 
   private colToLetter(col: number): string {

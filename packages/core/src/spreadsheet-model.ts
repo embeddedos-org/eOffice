@@ -548,7 +548,7 @@ export class SpreadsheetModel {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 2) return '#ERROR!';
         const rangeValues = this.rangeSlots(parts[0], sheetId);
-        const criteria = this.resolveValue(parts[1].trim(), sheetId);
+        const criteria = this.evalSimpleExpression(parts[1].trim(), sheetId);
         const sumRange = parts.length > 2 ? this.rangeSlots(parts[2], sheetId) : rangeValues;
 
         let total = 0;
@@ -566,7 +566,7 @@ export class SpreadsheetModel {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 2) return '#ERROR!';
         const rangeValues = this.resolveRangeOrArgs(parts[0].trim(), sheetId);
-        const criteria = this.resolveValue(parts[1].trim(), sheetId);
+        const criteria = this.evalSimpleExpression(parts[1].trim(), sheetId);
         let count = 0;
         for (const val of rangeValues) {
           if (this.matchesCriteria(val, criteria)) count++;
@@ -577,7 +577,7 @@ export class SpreadsheetModel {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 2) return '#ERROR!';
         const rangeValues = this.rangeSlots(parts[0], sheetId);
-        const criteria = this.resolveValue(parts[1].trim(), sheetId);
+        const criteria = this.evalSimpleExpression(parts[1].trim(), sheetId);
         const avgRange = parts.length > 2 ? this.rangeSlots(parts[2], sheetId) : rangeValues;
 
         let total = 0;

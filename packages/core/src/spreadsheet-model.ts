@@ -568,6 +568,17 @@ export class SpreadsheetModel {
         const rangeValues = this.resolveRangeOrArgs(parts[0].trim(), sheetId);
         const criteria = this.resolveValue(parts[1].trim(), sheetId);
         let count = 0;
+        // resolveRangeOrArgs leaves blank cells out, but a blank cell does
+        // differ from the text in "<>text". A bare "<>" asks for cells that
+        // are not blank.
+        if (/^(?:<>|!=)./s.test(String(criteria))) {
+          const target = this.rangeTarget(parts[0], sheetId);
+          if (target.kind === 'range') {
+            const { start, end } = target;
+            const area = (end.row - start.row + 1) * (end.col - start.col + 1);
+            count = Math.max(0, area - rangeValues.length);
+          }
+        }
         for (const val of rangeValues) {
           if (this.matchesCriteria(val, criteria)) count++;
         }

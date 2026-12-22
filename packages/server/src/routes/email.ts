@@ -477,6 +477,21 @@ emailRouter.post('/events', (req: Request, res: Response) => {
   const titleErr = validateStringLength(title, 'title', MAX_TITLE_LENGTH);
   if (titleErr) { res.status(400).json({ error: titleErr }); return; }
 
+  if (typeof start !== 'string' || isNaN(Date.parse(start))) {
+    res.status(400).json({ error: 'start must be a valid date' });
+    return;
+  }
+  if (typeof end === 'string' && end) {
+    if (isNaN(Date.parse(end))) {
+      res.status(400).json({ error: 'end must be a valid date' });
+      return;
+    }
+    if (Date.parse(end) < Date.parse(start)) {
+      res.status(400).json({ error: 'end must not be before start' });
+      return;
+    }
+  }
+
   const evt: CalendarEvent = {
     id: crypto.randomUUID(),
     title,

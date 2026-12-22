@@ -813,6 +813,8 @@ export class SpreadsheetModel {
         if (parts.length < 2) return '#ERROR!';
         const val = this.resolveValue(parts[0].trim(), sheetId);
         const format = String(this.resolveValue(parts[1].trim(), sheetId));
+        // A number format does not apply to text; Number() would give NaN.
+        if (isNaN(Number(val))) return String(val);
         if (format === '0.00') return Number(val).toFixed(2);
         if (format === '0%') return (Number(val) * 100).toFixed(0) + '%';
         if (format === '0.00%') return (Number(val) * 100).toFixed(2) + '%';

@@ -1191,7 +1191,9 @@ export class SpreadsheetModel {
       (token.startsWith('"') && token.endsWith('"')) ||
       (token.startsWith("'") && token.endsWith("'"))
     ) {
-      return token.slice(1, -1);
+      const quote = token[0];
+      // A quote inside the text is written twice.
+      return token.slice(1, -1).split(quote + quote).join(quote);
     }
 
     const num = Number(token);

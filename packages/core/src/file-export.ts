@@ -191,6 +191,10 @@ function htmlToWordXml(html: string): string {
 
   // Process paragraph by paragraph
   const blocks = html
+    // Each of these starts a new paragraph, except <p> or <div> right after
+    // <li>, where the text belongs next to the bullet.
+    .replace(/(<li\b[^>]*>\s*)?<(?:\/?(?:h[1-6]|blockquote|pre|ul|ol)|p|div)\b[^>]*>/gi,
+      (_tag, item?: string) => item ?? '\n')
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/p>/gi, '\n\n')
     .replace(/<\/div>/gi, '\n')

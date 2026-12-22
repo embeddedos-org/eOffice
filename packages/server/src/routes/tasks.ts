@@ -26,6 +26,8 @@ interface Board {
   ownerId: string;
 }
 
+const VALID_PRIORITIES = ['high', 'medium', 'low'];
+
 const boards = new FileStore<Board>(path.join(os.homedir(), '.eoffice', 'data', 'boards'));
 
 export const tasksRouter = Router();
@@ -95,14 +97,13 @@ tasksRouter.post('/boards/:id/tasks', (req: Request, res: Response) => {
   const titleErr = validateStringLength(title, 'title', MAX_TITLE_LENGTH);
   if (titleErr) { res.status(400).json({ error: titleErr }); return; }
 
-  const validPriorities = ['high', 'medium', 'low'];
   const task: TaskItem = {
     id: crypto.randomUUID(),
     title,
     description: typeof description === 'string' ? description : '',
     column: typeof column === 'string' ? column : board.columns[0],
     assignee: typeof assignee === 'string' ? assignee : null,
-    priority: validPriorities.includes(priority) ? priority : 'medium',
+    priority: VALID_PRIORITIES.includes(priority) ? priority : 'medium',
     created_at: new Date(),
   };
   board.tasks.push(task);
@@ -122,6 +123,18 @@ tasksRouter.put('/boards/:id/tasks/:taskId', (req: Request, res: Response) => {
   if (idx === -1) { res.status(404).json({ error: 'Task not found' }); return; }
 
   const allowed = pickFields<TaskItem>(req.body, ['title', 'description', 'column', 'assignee', 'priority']);
+  if (allowed.title !== undefined) {
+    const titleErr = validateStringLength(allowed.title, 'title', MAX_TITLE_LENGTH, 1);
+    if (titleErr) { res.status(400).json({ error: titleErr }); return; }
+  }
+  if (allowed.priority !== undefined && !VALID_PRIORITIES.includes(allowed.priority as string)) {
+    res.status(400).json({ error: `priority must be one of ${VALID_PRIORITIES.join(', ')}` });
+    return;
+  }
+  if (allowed.column !== undefined && !board.columns.includes(allowed.column as string)) {
+    res.status(400).json({ error: 'column is not on this board' });
+    return;
+  }
   board.tasks[idx] = { ...board.tasks[idx], ...allowed };
   board.updated_at = new Date();
   boards.set(board.id, board);

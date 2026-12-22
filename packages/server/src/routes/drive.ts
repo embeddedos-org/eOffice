@@ -6,6 +6,7 @@ import fs from 'fs';
 import multer from 'multer';
 import { AuthRequest, pickFields } from '../middleware/auth';
 import { validateStringLength, MAX_TITLE_LENGTH } from '../middleware/validate';
+import { uploadErrors } from '../middleware/upload-errors';
 import { FileStore } from '../storage/store';
 
 interface DriveFile {
@@ -97,7 +98,7 @@ driveRouter.get('/stats', (req: Request, res: Response) => {
 });
 
 // Upload file
-driveRouter.post('/upload', upload.single('file'), (req: Request, res: Response) => {
+driveRouter.post('/upload', uploadErrors(upload.single('file')), (req: Request, res: Response) => {
   const userId = (req as AuthRequest).user?.id;
   if (!userId) { res.status(401).json({ error: 'Authentication required' }); return; }
 

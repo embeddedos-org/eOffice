@@ -13,6 +13,7 @@ import {
 import { AuthRequest } from '../middleware/auth';
 import { emailSendLimiter } from '../middleware/rate-limit';
 import { validateEmail, validateStringLength, MAX_TITLE_LENGTH, MAX_CONTENT_LENGTH, MAX_NAME_LENGTH } from '../middleware/validate';
+import { uploadErrors } from '../middleware/upload-errors';
 import { FileStore } from '../storage/store';
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024 } });
@@ -206,7 +207,7 @@ emailRouter.get('/messages', async (req: Request, res: Response) => {
   }
 });
 
-emailRouter.post('/messages/send', emailSendLimiter, upload.array('attachments', 10), async (req: Request, res: Response) => {
+emailRouter.post('/messages/send', emailSendLimiter, uploadErrors(upload.array('attachments', 10)), async (req: Request, res: Response) => {
   try {
     const { accountId, to, subject, body, html, cc, bcc } = req.body;
     if (!accountId || !to || !subject) {

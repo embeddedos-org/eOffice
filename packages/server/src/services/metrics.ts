@@ -63,6 +63,7 @@ export const documentsTotal = new Gauge('eoffice_documents_total', 'Total docume
 export const dbSizeBytes = new Gauge('eoffice_db_size_bytes', 'SQLite database size in bytes');
 
 // --- Status counters per route ---
+const MAX_ROUTES = 200;
 const routeCounters = new Map<string, { total: number; errors: number; duration: number[] }>();
 
 export function recordRequest(method: string, path: string, status: number, duration: number) {
@@ -72,8 +73,10 @@ export function recordRequest(method: string, path: string, status: number, dura
   if (status >= 500) httpRequestErrors.inc();
   if (status >= 400 && status < 500) httpRequest4xx.inc();
 
-  // Per-route tracking (aggregate to first path segment)
-  const route = `${method} ${path.split('/').slice(0, 4).join('/')}`;
+  // Per-route tracking, aggregated to the resource (/api/documents): an id or a
+  // query string in the label would add one series per document or request.
+  let route = `${method} ${path.split('?')[0].split('/').slice(0, 3).join('/')}`;
+  if (!routeCounters.has(route) && routeCounters.size >= MAX_ROUTES) route = 'other';
   if (!routeCounters.has(route)) {
     routeCounters.set(route, { total: 0, errors: 0, duration: [] });
   }

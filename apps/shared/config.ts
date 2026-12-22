@@ -63,7 +63,7 @@ export async function apiClient<T = any>(
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${API_URL}${endpoint}`, {
+  let res = await fetch(`${API_URL}${endpoint}`, {
     ...options,
     headers,
   });
@@ -71,6 +71,7 @@ export async function apiClient<T = any>(
   if (res.status === 401 || res.status === 403) {
     // Try token refresh
     const refreshToken = getRefreshToken();
+    let refreshed = false;
     if (refreshToken) {
       try {
         const refreshRes = await fetch(`${API_URL}/api/auth/refresh`, {
@@ -84,19 +85,20 @@ export async function apiClient<T = any>(
           const data = await refreshRes.json();
           localStorage.setItem(TOKEN_KEY, data.token);
           headers['Authorization'] = `Bearer ${data.token}`;
-          const retryRes = await fetch(`${API_URL}${endpoint}`, { ...options, headers });
-          if (!retryRes.ok) {
-            throw new Error(`API Error: ${retryRes.status}`);
-          }
-          return retryRes.json();
+          refreshed = true;
         }
       } catch {
         // Refresh failed, clear auth
       }
     }
-    clearAuth();
-    window.dispatchEvent(new CustomEvent('eoffice-auth-expired'));
-    throw new Error('Authentication expired');
+    if (!refreshed) {
+      clearAuth();
+      window.dispatchEvent(new CustomEvent('eoffice-auth-expired'));
+      throw new Error('Authentication expired');
+    }
+    // The session is valid again. Whatever this answer is, it is handled
+    // below like the answer to any other request.
+    res = await fetch(`${API_URL}${endpoint}`, { ...options, headers });
   }
 
   if (!res.ok) {

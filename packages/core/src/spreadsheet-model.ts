@@ -819,6 +819,23 @@ export class SpreadsheetModel {
         // No decimal places in the format: round to a whole number. A bare
         // toLocaleString() keeps up to three decimals (1234.567 -> "1,234.567").
         if (format === '#,##0') return Number(val).toLocaleString(undefined, { maximumFractionDigits: 0 });
+        // The same kinds of format in general: an optional "$" and thousands
+        // separator, a minimum number of digits, decimals and "%".
+        const spec = format.match(/^(\$?)(#,##)?(0+)(?:\.(0+))?(%?)$/);
+        const num = Number(val);
+        if (spec && Number.isFinite(num)) {
+          const [, currency, grouping, digits, decimals = '', percent] = spec;
+          // roundTo() rounds on the decimal value; toFixed(1) of 1.25 depends
+          // on how the number is stored in binary.
+          const scaled = this.roundTo(percent ? num * 100 : num, decimals.length, 'round');
+          const text = Math.abs(scaled).toLocaleString('en-US', {
+            useGrouping: grouping !== undefined,
+            minimumIntegerDigits: digits.length,
+            minimumFractionDigits: decimals.length,
+            maximumFractionDigits: decimals.length,
+          });
+          return `${scaled < 0 ? '-' : ''}${currency}${text}${percent}`;
+        }
         return String(val);
       }
       case 'IFERROR': {

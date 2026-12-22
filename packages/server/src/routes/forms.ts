@@ -12,6 +12,7 @@ interface FormField {
   label: string;
   required?: boolean;
   options?: string[];
+  conditional?: { enabled?: boolean };
 }
 
 interface FormRecord {
@@ -111,8 +112,21 @@ formsRouter.post('/:id/submit', (req: Request, res: Response) => {
   if (!form) { res.status(404).json({ error: 'Form not found' }); return; }
 
   const data = req.body.data;
-  if (!data || typeof data !== 'object') {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
     res.status(400).json({ error: 'data object is required' });
+    return;
+  }
+
+  // Answers are keyed by field id, as in eForms; a client may use the label.
+  // A conditional field is hidden until another answer calls for it, so it can
+  // be missing for a good reason.
+  const missing = form.fields.find((f) => {
+    if (!f?.required || f.conditional?.enabled) return false;
+    const answer = data[f.id] ?? data[f.label];
+    return answer === undefined || answer === null || String(answer).trim() === '';
+  });
+  if (missing) {
+    res.status(400).json({ error: `${missing.label || missing.id} is required` });
     return;
   }
 

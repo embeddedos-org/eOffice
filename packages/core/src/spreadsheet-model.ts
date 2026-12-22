@@ -302,11 +302,11 @@ export class SpreadsheetModel {
       }
     };
 
-    const crossSheetRange = /(\w+)!([A-Z]+\d+):([A-Z]+\d+)/gi;
+    const crossSheetRange = /(\w+|'(?:[^']|'')+')!([A-Z]+\d+):([A-Z]+\d+)/gi;
     let match: RegExpExecArray | null;
     match = crossSheetRange.exec(expr);
     while (match !== null) {
-      const targetSheet = this.sheets.find((s) => s.name === match![1]);
+      const targetSheet = this.sheetByRef(match![1]);
       if (targetSheet) {
         const start = this.parseCellRef(match[2]);
         const end = this.parseCellRef(match[3]);
@@ -315,10 +315,10 @@ export class SpreadsheetModel {
       match = crossSheetRange.exec(expr);
     }
 
-    const crossSheetRef = /(\w+)!([A-Z]+\d+)(?!:)/gi;
+    const crossSheetRef = /(\w+|'(?:[^']|'')+')!([A-Z]+\d+)(?!:)/gi;
     match = crossSheetRef.exec(expr);
     while (match !== null) {
-      const targetSheet = this.sheets.find((s) => s.name === match![1]);
+      const targetSheet = this.sheetByRef(match![1]);
       if (targetSheet) {
         const ref = this.parseCellRef(match[2]);
         if (ref) {
@@ -328,7 +328,7 @@ export class SpreadsheetModel {
       match = crossSheetRef.exec(expr);
     }
 
-    const rangePattern = /(?<!\w!)([A-Z]+\d+):([A-Z]+\d+)/gi;
+    const rangePattern = /(?<![\w']!)([A-Z]+\d+):([A-Z]+\d+)/gi;
     match = rangePattern.exec(expr);
     while (match !== null) {
       const start = this.parseCellRef(match[1]);
@@ -337,7 +337,7 @@ export class SpreadsheetModel {
       match = rangePattern.exec(expr);
     }
 
-    const singleRef = /(?<!\w!)(?<![A-Z])([A-Z]+\d+)(?!:)(?!\d)/gi;
+    const singleRef = /(?<![\w']!)(?<![A-Z])([A-Z]+\d+)(?!:)(?!\d)/gi;
     match = singleRef.exec(expr);
     while (match !== null) {
       const ref = this.parseCellRef(match[1]);
@@ -749,7 +749,7 @@ export class SpreadsheetModel {
         let count = 0;
         for (const part of this.splitTopLevelCommas(argsStr)) {
           const arg = part.trim();
-          const single = arg.match(/^(?:\w+!)?([A-Z]+\d+)$/i);
+          const single = arg.match(/^(?:(?:\w+|'(?:[^']|'')+')!)?([A-Z]+\d+)$/i);
           const rangeArg = single ? `${arg}:${single[1]}` : arg;
           // One pass, counting as it goes: a count needs no array of slots,
           // and building two full-length ones for a large range (the values
@@ -1030,10 +1030,10 @@ export class SpreadsheetModel {
     let targetId = sheetId;
     let startRef: string;
     let endRef: string;
-    const crossSheetRange = trimmed.match(/^(\w+)!([A-Z]+\d+):([A-Z]+\d+)$/i);
+    const crossSheetRange = trimmed.match(/^(\w+|'(?:[^']|'')+')!([A-Z]+\d+):([A-Z]+\d+)$/i);
     const rangeMatch = trimmed.match(/^([A-Z]+\d+):([A-Z]+\d+)$/i);
     if (crossSheetRange) {
-      const targetSheet = this.sheets.find((s) => s.name === crossSheetRange[1]);
+      const targetSheet = this.sheetByRef(crossSheetRange[1]);
       if (!targetSheet) return { kind: 'ref-error' };
       targetId = targetSheet.id;
       startRef = crossSheetRange[2];
@@ -1104,12 +1104,12 @@ export class SpreadsheetModel {
       // Read a single cell (A1, Sheet2!A1) as the one-cell range A1:A1, so a
       // blank cell is left out as it is in a longer range. resolveValue would
       // turn it into 0, which COUNT, AVERAGE, MIN and MAX then counted.
-      const single = part.trim().match(/^(?:\w+!)?([A-Z]+\d+)$/i);
+      const single = part.trim().match(/^(?:(?:\w+|'(?:[^']|'')+')!)?([A-Z]+\d+)$/i);
       const trimmed = single ? `${part.trim()}:${single[1]}` : part.trim();
 
-      const crossSheetRange = trimmed.match(/^(\w+)!([A-Z]+\d+):([A-Z]+\d+)$/i);
+      const crossSheetRange = trimmed.match(/^(\w+|'(?:[^']|'')+')!([A-Z]+\d+):([A-Z]+\d+)$/i);
       if (crossSheetRange) {
-        const targetSheet = this.sheets.find((s) => s.name === crossSheetRange[1]);
+        const targetSheet = this.sheetByRef(crossSheetRange[1]);
         if (!targetSheet) {
           values.push('#REF!' as string);
           continue;
@@ -1173,7 +1173,7 @@ export class SpreadsheetModel {
    * A1:A1, as resolveRangeOrArgs does, so a blank one comes back as ''.
    */
   private resolveText(token: string, sheetId: string): string {
-    const single = token.match(/^(?:\w+!)?([A-Z]+\d+)$/i);
+    const single = token.match(/^(?:(?:\w+|'(?:[^']|'')+')!)?([A-Z]+\d+)$/i);
     if (single) {
       // rangeSlots gives one slot for a readable cell, null when that cell
       // holds nothing, and no slots at all when the reference cannot be
@@ -1197,9 +1197,9 @@ export class SpreadsheetModel {
     const num = Number(token);
     if (!isNaN(num) && token.length > 0) return num;
 
-    const crossRef = token.match(/^(\w+)!([A-Z]+\d+)$/i);
+    const crossRef = token.match(/^(\w+|'(?:[^']|'')+')!([A-Z]+\d+)$/i);
     if (crossRef) {
-      const targetSheet = this.sheets.find((s) => s.name === crossRef[1]);
+      const targetSheet = this.sheetByRef(crossRef[1]);
       if (!targetSheet) return '#REF!';
       const ref = this.parseCellRef(crossRef[2]);
       if (!ref) return '#REF!';
@@ -1442,6 +1442,15 @@ export class SpreadsheetModel {
       }
     }
     return -1;
+  }
+
+  /**
+   * The sheet a reference names. A name that is not a single word is written
+   * in single quotes, with any quote inside it doubled: 'Sheet 2'!A1.
+   */
+  private sheetByRef(ref: string): Sheet | undefined {
+    const name = ref.startsWith("'") ? ref.slice(1, -1).replace(/''/g, "'") : ref;
+    return this.sheets.find((s) => s.name === name);
   }
 
   private cellKey(row: number, col: number): string {

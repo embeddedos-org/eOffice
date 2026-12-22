@@ -116,17 +116,25 @@ export async function apiUpload<T = any>(
   endpoint: string,
   formData: FormData,
 ): Promise<T> {
-  const token = getToken();
-  const headers: Record<string, string> = {};
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
+  const send = () => {
+    const token = getToken();
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+    return fetch(`${API_URL}${endpoint}`, {
+      method: 'POST',
+      headers,
+      body: formData,
+    });
+  };
 
-  const res = await fetch(`${API_URL}${endpoint}`, {
-    method: 'POST',
-    headers,
-    body: formData,
-  });
+  let res = await send();
+  if (res.status === 401 || res.status === 403) {
+    // Any apiClient request renews an expired token, or ends the session.
+    await apiClient('/api/auth/profile');
+    res = await send();
+  }
 
   if (!res.ok) {
     const error = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));

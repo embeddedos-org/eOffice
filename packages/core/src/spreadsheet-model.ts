@@ -435,7 +435,6 @@ export class SpreadsheetModel {
         if (!rangeMatch) return '#ERROR!';
         const colIndex = this.lookupIndex(this.resolveValue(parts[2].trim(), sheetId));
         if (colIndex === null) return '#VALUE!';
-        const exactMatch = parts.length > 3 ? this.resolveValue(parts[3].trim(), sheetId) === 0 : true;
 
         const start = this.parseCellRef(rangeMatch[1]);
         const end = this.parseCellRef(rangeMatch[2]);
@@ -444,12 +443,16 @@ export class SpreadsheetModel {
         const sheet = this.getSheet(sheetId);
         if (!sheet) return '#REF!';
 
+        const nearRow = this.asksApproximate(parts[3], sheetId)
+          ? this.approximateIndex(searchVal, end.row - start.row + 1, (i) => sheet.cells[this.cellKey(start.row + i, start.col)])
+          : null;
         for (let r = start.row; r <= end.row; r++) {
+          if (nearRow !== null && r !== start.row + nearRow) continue;
           const cell = sheet.cells[this.cellKey(r, start.col)];
           const cellVal = cell ? (cell.computedValue !== undefined ? cell.computedValue : cell.value) : '';
           const sv = typeof searchVal === 'number' ? searchVal : String(searchVal);
           const cv = typeof cellVal === 'number' ? cellVal : (isNaN(Number(cellVal)) ? String(cellVal) : Number(cellVal));
-          if (String(sv).toLowerCase() === String(cv).toLowerCase()) {
+          if (nearRow !== null || String(sv).toLowerCase() === String(cv).toLowerCase()) {
             const targetCol = start.col + colIndex - 1;
             if (targetCol > end.col) return '#REF!';
             const targetCell = sheet.cells[this.cellKey(r, targetCol)];
@@ -477,10 +480,14 @@ export class SpreadsheetModel {
         const sheet = this.getSheet(sheetId);
         if (!sheet) return '#REF!';
 
+        const nearCol = this.asksApproximate(parts[3], sheetId)
+          ? this.approximateIndex(searchVal, end.col - start.col + 1, (i) => sheet.cells[this.cellKey(start.row, start.col + i)])
+          : null;
         for (let c = start.col; c <= end.col; c++) {
+          if (nearCol !== null && c !== start.col + nearCol) continue;
           const cell = sheet.cells[this.cellKey(start.row, c)];
           const cellVal = cell ? (cell.computedValue !== undefined ? cell.computedValue : cell.value) : '';
-          if (String(searchVal).toLowerCase() === String(cellVal).toLowerCase()) {
+          if (nearCol !== null || String(searchVal).toLowerCase() === String(cellVal).toLowerCase()) {
             const targetRow = start.row + rowIndex - 1;
             if (targetRow > end.row) return '#REF!';
             const targetCell = sheet.cells[this.cellKey(targetRow, c)];
@@ -532,6 +539,17 @@ export class SpreadsheetModel {
 
         const isColumn = start.col === end.col;
         const limit = isColumn ? end.row - start.row + 1 : end.col - start.col + 1;
+
+        const matchType = parts.length > 2 ? Number(this.resolveValue(parts[2].trim(), sheetId)) : 0;
+        if (matchType === 1 || matchType === -1) {
+          const near = this.approximateIndex(
+            searchVal,
+            limit,
+            (i) => sheet.cells[isColumn ? this.cellKey(start.row + i, start.col) : this.cellKey(start.row, start.col + i)],
+            matchType,
+          );
+          return near === -1 ? '#N/A' : near + 1;
+        }
 
         for (let i = 0; i < limit; i++) {
           const r = isColumn ? start.row + i : start.row;
@@ -926,6 +944,38 @@ export class SpreadsheetModel {
     if (!Number.isFinite(n)) return null;
     const idx = Math.trunc(n);
     return idx >= 1 ? idx : null;
+  }
+
+  /** Whether the fourth argument of VLOOKUP or HLOOKUP is TRUE or a nonzero number. */
+  private asksApproximate(arg: string | undefined, sheetId: string): boolean {
+    return arg !== undefined && this.evalCondition(arg, sheetId);
+  }
+
+  /**
+   * Position of the approximate match in a sorted list, or -1. For ascending
+   * keys (order 1) it is the last key not above the lookup value; for
+   * descending keys (order -1) the last key not below it. Only keys of the
+   * same type as the lookup value are compared, so a text heading above
+   * numbers is passed over.
+   */
+  private approximateIndex(
+    searchVal: string | number,
+    length: number,
+    cellAt: (index: number) => Cell | undefined,
+    order: 1 | -1 = 1,
+  ): number {
+    let found = -1;
+    for (let i = 0; i < length; i++) {
+      const cell = cellAt(i);
+      const raw = cell ? (cell.computedValue !== undefined ? cell.computedValue : cell.value) : '';
+      if (raw === '') continue;
+      const key = isNaN(Number(raw)) ? String(raw).toLowerCase() : Number(raw);
+      const wanted = typeof searchVal === 'number' ? searchVal : searchVal.toLowerCase();
+      if (typeof key !== typeof wanted) continue;
+      if (order === 1 ? key > wanted : key < wanted) break;
+      found = i;
+    }
+    return found;
   }
 
   private matchesCriteria(value: string | number, criteria: string | number): boolean {

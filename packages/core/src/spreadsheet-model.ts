@@ -954,7 +954,16 @@ export class SpreadsheetModel {
       // Without it `.` and `.*` stop at a line terminator, so =COUNTIF(A1:A2,"a*")
       // would skip a cell containing "a\nb". Escaping above is unaffected: a literal
       // dot in the criteria is already \. by this point.
-      const regex = new RegExp('^' + escaped.replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'is');
+      const regex = new RegExp(
+        '^' +
+          // "~" makes the next wildcard literal: ~* is an asterisk.
+          escaped.replace(/~([*?~])|[*?]/g, (wildcard: string, literal?: string) => {
+            if (literal) return literal === '~' ? '~' : '\\' + literal;
+            return wildcard === '*' ? '.*' : '.';
+          }) +
+          '$',
+        'is',
+      );
       return regex.test(strValue);
     }
     return strValue.toLowerCase() === strCriteria.toLowerCase();

@@ -170,6 +170,8 @@ function htmlToMarkdown(html: string): string {
     .replace(/<img\s+src="([^"]*)"[^>]*alt="([^"]*)"[^>]*\/?>/gi, '![$2]($1)')
     .replace(/<img\s+src="([^"]*)"[^>]*\/?>/gi, '![]($1)')
     .replace(/<blockquote\b[^>]*>(.*?)<\/blockquote>/gi, '> $1\n\n')
+    // <pre><code> is one code block, not inline code inside a block.
+    .replace(/(<pre\b[^>]*>)\s*<code\b[^>]*>([^<]*)<\/code>\s*(<\/pre>)/gi, '$1$2$3')
     .replace(/<code\b[^>]*>(.*?)<\/code>/gi, '`$1`')
     .replace(/<pre\b[^>]*>(.*?)<\/pre>/gi, '```\n$1\n```\n\n')
     .replace(/<li\b[^>]*>(.*?)<\/li>/gi, '- $1\n')

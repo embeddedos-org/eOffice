@@ -177,11 +177,8 @@ function htmlToMarkdown(html: string): string {
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<p\b[^>]*>(.*?)<\/p>/gi, '$1\n\n')
     .replace(/<[^>]+>/g, '')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
+    // One pass, so that "&amp;lt;" becomes "&lt;" and is not decoded again.
+    .replace(/&[^&;\s]+;/g, (ref) => decodeHtmlEntities(ref))
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }

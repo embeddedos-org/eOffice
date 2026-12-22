@@ -13,13 +13,16 @@ function renderMarkdown(text: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
 
+  // Code is set aside until the end, so the rules below do not change it.
+  const code: string[] = [];
+  const setAside = (codeHtml: string) => `\u0000${code.push(codeHtml) - 1}\u0000`;
+
   // Code blocks
-  html = html.replace(/```(\w*)\n([\s\S]*?)```/g, (_m, lang, code) => {
-    return `<pre class="code-block" data-lang="${lang}"><code>${code.trim()}</code></pre>`;
-  });
+  html = html.replace(/```(\w*)\n([\s\S]*?)```/g, (_m, lang, body) =>
+    setAside(`<pre class="code-block" data-lang="${lang}"><code>${body.trim()}</code></pre>`));
 
   // Inline code
-  html = html.replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>');
+  html = html.replace(/`([^`]+)`/g, (_m, body) => setAside(`<code class="inline-code">${body}</code>`));
 
   // Checkboxes
   html = html.replace(/^\[x\]\s*(.*)/gm, '<div class="checkbox-item checked"><input type="checkbox" checked disabled/> <span class="cb-done">$1</span></div>');
@@ -49,7 +52,8 @@ function renderMarkdown(text: string): string {
   // Line breaks
   html = html.replace(/\n/g, '<br/>');
 
-  return html;
+  // eslint-disable-next-line no-control-regex
+  return html.replace(/\u0000(\d+)\u0000/g, (_m, i) => code[Number(i)] ?? '');
 }
 
 export default function NoteEditor({ note, onUpdate }: NoteEditorProps) {

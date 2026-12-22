@@ -375,6 +375,12 @@ export class SpreadsheetModel {
       return this.evalFunction('IF', ifMatch[1], sheetId);
     }
 
+    // A comparison on its own, e.g. =A1>B1. TRUE and FALSE are the words that
+    // evalCondition() reads back when another formula tests this cell.
+    if (['>', '<', '=', '!='].some((op) => this.topLevelIndexOf(expr, op) !== -1)) {
+      return this.evalCondition(expr, sheetId) ? 'TRUE' : 'FALSE';
+    }
+
     return this.evalSimpleExpression(expr, sheetId);
   }
 

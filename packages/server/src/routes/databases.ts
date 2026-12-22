@@ -84,7 +84,7 @@ databasesRouter.post('/tables/:id/rows', (req: Request, res: Response) => {
     return;
   }
   const row = req.body.row ?? req.body;
-  if (!row || typeof row !== 'object') {
+  if (!row || typeof row !== 'object' || Array.isArray(row)) {
     res.status(400).json({ error: 'row data is required' });
     return;
   }
@@ -107,7 +107,7 @@ databasesRouter.put('/tables/:id/rows/:index', (req: Request, res: Response) => 
     return;
   }
   const row = req.body.row ?? req.body;
-  if (!row || typeof row !== 'object') {
+  if (!row || typeof row !== 'object' || Array.isArray(row)) {
     res.status(400).json({ error: 'row data is required' });
     return;
   }

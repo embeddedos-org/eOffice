@@ -237,7 +237,11 @@ driveRouter.post('/:id/restore', (req: Request, res: Response) => {
     res.status(404).json({ error: 'File not found in trash' });
     return;
   }
-  const updated = { ...file, deleted: false, deletedAt: undefined };
+  // Back to the root when the folder it was in is gone or in the trash itself:
+  // no folder view would show it there.
+  const parent = file.parentId ? store.get(file.parentId) : undefined;
+  const parentId = parent && !parent.deleted ? file.parentId : null;
+  const updated = { ...file, parentId, deleted: false, deletedAt: undefined };
   store.set(updated.id, updated);
   res.json(updated);
 });

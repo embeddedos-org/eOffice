@@ -181,7 +181,8 @@ export class EmailService {
       }
 
       const start = Math.max(1, total - (page * pageSize) + 1);
-      const end = Math.max(1, total - ((page - 1) * pageSize));
+      const end = total - ((page - 1) * pageSize);
+      if (end < 1) return { messages: [], total }; // past the last page
       const range = `${start}:${end}`;
 
       const messages: EmailMessage[] = [];

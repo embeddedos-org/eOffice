@@ -719,7 +719,8 @@ export class SpreadsheetModel {
         const base = Number(this.resolveValue(parts[0].trim(), sheetId));
         const exp = Number(this.resolveValue(parts[1].trim(), sheetId));
         if (isNaN(base) || isNaN(exp)) return '#ERROR!';
-        return Math.pow(base, exp);
+        const result = Math.pow(base, exp);
+        return Number.isFinite(result) ? result : '#ERROR!';
       }
       case 'MOD': {
         const parts = this.splitTopLevelCommas(argsStr);

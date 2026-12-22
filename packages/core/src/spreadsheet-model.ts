@@ -284,7 +284,9 @@ export class SpreadsheetModel {
     formulaIndex: Map<string, { row: number; col: number; key: string }[]>,
   ): string[] {
     const deps: string[] = [];
-    const expr = formula.startsWith('=') ? formula.slice(1) : formula;
+    // Without the "..." strings: "See A1" is text, and reading it as a
+    // reference to A1 reported a cycle that is not there.
+    const expr = (formula.startsWith('=') ? formula.slice(1) : formula).replace(/"[^"]*"/g, '""');
 
     const pushRange = (
       targetId: string,

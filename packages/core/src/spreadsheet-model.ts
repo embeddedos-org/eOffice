@@ -404,13 +404,13 @@ export class SpreadsheetModel {
         const values = this.resolveRangeOrArgs(argsStr, sheetId);
         const nums = values.filter((v): v is number => typeof v === 'number');
         if (nums.length === 0) return 0;
-        return Math.min(...nums);
+        return nums.reduce((min, v) => Math.min(min, v), Infinity);
       }
       case 'MAX': {
         const values = this.resolveRangeOrArgs(argsStr, sheetId);
         const nums = values.filter((v): v is number => typeof v === 'number');
         if (nums.length === 0) return 0;
-        return Math.max(...nums);
+        return nums.reduce((max, v) => Math.max(max, v), -Infinity);
       }
       case 'IF': {
         const parts = this.splitTopLevelCommas(argsStr);
@@ -1114,15 +1114,15 @@ export class SpreadsheetModel {
           values.push('#REF!' as string);
           continue;
         }
-        values.push(
-          ...this.expandRange(crossSheetRange[2], crossSheetRange[3], targetSheet.id),
-        );
+        for (const v of this.expandRange(crossSheetRange[2], crossSheetRange[3], targetSheet.id)) values.push(v);
         continue;
       }
 
       const rangeMatch = trimmed.match(/^([A-Z]+\d+):([A-Z]+\d+)$/i);
       if (rangeMatch) {
-        values.push(...this.expandRange(rangeMatch[1], rangeMatch[2], sheetId));
+        // One at a time: push(...cells) passes every cell as an argument and
+        // throws a RangeError for a range of more than about 120,000 cells.
+        for (const v of this.expandRange(rangeMatch[1], rangeMatch[2], sheetId)) values.push(v);
         continue;
       }
 

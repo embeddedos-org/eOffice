@@ -333,6 +333,8 @@ function EdocsApp() {
 
   const handleOpenDocument = useCallback(
     (id: string) => {
+      // Already open. Reloading it would bring back the last saved text.
+      if (id === activeDocId) return;
       persistActiveDoc();
       const doc = documents.find((d) => d.id === id);
       if (!doc) return;
@@ -345,7 +347,7 @@ function EdocsApp() {
       computeStats(editorRef.current?.innerText || '');
       setAutoSaveStatus('saved');
     },
-    [documents, persistActiveDoc, computeStats]
+    [activeDocId, documents, persistActiveDoc, computeStats]
   );
 
   const handleDeleteDocument = useCallback(

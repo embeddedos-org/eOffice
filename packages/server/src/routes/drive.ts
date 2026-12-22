@@ -23,6 +23,7 @@ interface DriveFile {
   versions?: { id: string; size: number; created_at: Date }[];
   deleted?: boolean;
   deletedAt?: Date;
+  trashedWith?: string; // id of the folder whose deletion put this item in the trash
 }
 
 const UPLOAD_DIR = path.join(os.homedir(), '.eoffice', 'uploads');
@@ -53,6 +54,24 @@ const upload = multer({
 
 export const driveRouter = Router();
 
+/** Everything inside a folder, at any depth. */
+function folderContents(folder: DriveFile): DriveFile[] {
+  const owned = store.list().filter((f) => f.ownerId === folder.ownerId);
+  const seen = new Set<string>([folder.id]);
+  const found: DriveFile[] = [];
+  const queue = [folder.id];
+  while (queue.length > 0) {
+    const parentId = queue.shift();
+    for (const f of owned) {
+      if (f.parentId !== parentId || seen.has(f.id)) continue;
+      seen.add(f.id);
+      found.push(f);
+      queue.push(f.id);
+    }
+  }
+  return found;
+}
+
 // List all files (exclude deleted)
 driveRouter.get('/', (req: Request, res: Response) => {
   const userId = (req as AuthRequest).user?.id;
@@ -66,7 +85,8 @@ driveRouter.get('/', (req: Request, res: Response) => {
 // Trash/recycle bin
 driveRouter.get('/trash', (req: Request, res: Response) => {
   const userId = (req as AuthRequest).user?.id;
-  const items = store.list().filter((f) => f.ownerId === userId && f.deleted);
+  // The contents of a trashed folder come back with it, so only the folder is listed.
+  const items = store.list().filter((f) => f.ownerId === userId && f.deleted && !f.trashedWith);
   res.json({ files: items, total: items.length });
 });
 
@@ -226,6 +246,10 @@ driveRouter.delete('/:id', (req: Request, res: Response) => {
   // Soft delete
   const updated = { ...file, deleted: true, deletedAt: new Date() };
   store.set(updated.id, updated);
+  for (const item of folderContents(file)) {
+    if (item.deleted) continue; // already in the trash on its own
+    store.set(item.id, { ...item, deleted: true, deletedAt: updated.deletedAt, trashedWith: file.id });
+  }
   res.status(204).send();
 });
 
@@ -237,8 +261,12 @@ driveRouter.post('/:id/restore', (req: Request, res: Response) => {
     res.status(404).json({ error: 'File not found in trash' });
     return;
   }
-  const updated = { ...file, deleted: false, deletedAt: undefined };
+  const restored = { deleted: false, deletedAt: undefined, trashedWith: undefined };
+  const updated = { ...file, ...restored };
   store.set(updated.id, updated);
+  for (const item of folderContents(file)) {
+    if (item.trashedWith === file.id) store.set(item.id, { ...item, ...restored });
+  }
   res.json(updated);
 });
 
@@ -251,10 +279,14 @@ driveRouter.delete('/:id/permanent', (req: Request, res: Response) => {
     return;
   }
 
-  // Delete actual file from disk if it exists
-  if (file.filePath && fs.existsSync(file.filePath)) {
-    fs.unlinkSync(file.filePath);
+  // What was trashed on its own before stays in the trash.
+  const contents = folderContents(file).filter((f) => !f.deleted || f.trashedWith === file.id);
+  for (const item of [file, ...contents]) {
+    // Delete actual file from disk if it exists
+    if (item.filePath && fs.existsSync(item.filePath)) {
+      fs.unlinkSync(item.filePath);
+    }
+    store.delete(item.id);
   }
-  store.delete(req.params.id);
   res.status(204).send();
 });

@@ -198,6 +198,10 @@ function htmlToWordXml(html: string): string {
     .split(/\n+/)
     .filter((l) => l.trim());
 
+  // Outside the loop: <b>one<br>two</b> is two blocks, both bold.
+  let bold = false;
+  let italic = false;
+
   for (const block of blocks) {
     let text = block;
     const runs: string[] = [];
@@ -214,8 +218,6 @@ function htmlToWordXml(html: string): string {
 
     // Simple run generation
     const parts = text.split(/({{[A-Z_]+}})/);
-    let bold = false;
-    let italic = false;
 
     for (const part of parts) {
       if (part === '{{B_START}}') { bold = true; continue; }

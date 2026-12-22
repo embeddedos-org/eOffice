@@ -1550,7 +1550,8 @@ export class SpreadsheetModel {
 
     sheet.cells = {};
 
-    const rows = this.parseCSV(csv);
+    // Excel starts a "CSV UTF-8" file with a byte order mark. It is not data.
+    const rows = this.parseCSV(csv.replace(/^\uFEFF/, ''));
     for (let r = 0; r < rows.length; r++) {
       const values = rows[r];
       for (let c = 0; c < values.length; c++) {

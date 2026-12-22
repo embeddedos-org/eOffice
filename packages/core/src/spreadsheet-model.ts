@@ -430,10 +430,10 @@ export class SpreadsheetModel {
       case 'VLOOKUP': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 3) return '#ERROR!';
-        const searchVal = this.resolveValue(parts[0].trim(), sheetId);
+        const searchVal = this.evalSimpleExpression(parts[0].trim(), sheetId);
         const rangeMatch = parts[1].trim().match(/^([A-Z]+\d+):([A-Z]+\d+)$/i);
         if (!rangeMatch) return '#ERROR!';
-        const colIndex = this.lookupIndex(this.resolveValue(parts[2].trim(), sheetId));
+        const colIndex = this.lookupIndex(this.evalSimpleExpression(parts[2].trim(), sheetId));
         if (colIndex === null) return '#VALUE!';
         const exactMatch = parts.length > 3 ? this.resolveValue(parts[3].trim(), sheetId) === 0 : true;
 
@@ -464,10 +464,10 @@ export class SpreadsheetModel {
       case 'HLOOKUP': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 3) return '#ERROR!';
-        const searchVal = this.resolveValue(parts[0].trim(), sheetId);
+        const searchVal = this.evalSimpleExpression(parts[0].trim(), sheetId);
         const rangeMatch = parts[1].trim().match(/^([A-Z]+\d+):([A-Z]+\d+)$/i);
         if (!rangeMatch) return '#ERROR!';
-        const rowIndex = this.lookupIndex(this.resolveValue(parts[2].trim(), sheetId));
+        const rowIndex = this.lookupIndex(this.evalSimpleExpression(parts[2].trim(), sheetId));
         if (rowIndex === null) return '#VALUE!';
 
         const start = this.parseCellRef(rangeMatch[1]);
@@ -497,8 +497,8 @@ export class SpreadsheetModel {
         if (parts.length < 3) return '#ERROR!';
         const rangeMatch = parts[0].trim().match(/^([A-Z]+\d+):([A-Z]+\d+)$/i);
         if (!rangeMatch) return '#ERROR!';
-        const rowIdx = this.lookupIndex(this.resolveValue(parts[1].trim(), sheetId));
-        const colIdx = this.lookupIndex(this.resolveValue(parts[2].trim(), sheetId));
+        const rowIdx = this.lookupIndex(this.evalSimpleExpression(parts[1].trim(), sheetId));
+        const colIdx = this.lookupIndex(this.evalSimpleExpression(parts[2].trim(), sheetId));
         if (rowIdx === null || colIdx === null) return '#VALUE!';
 
         const start = this.parseCellRef(rangeMatch[1]);
@@ -519,7 +519,7 @@ export class SpreadsheetModel {
       case 'MATCH': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 2) return '#ERROR!';
-        const searchVal = this.resolveValue(parts[0].trim(), sheetId);
+        const searchVal = this.evalSimpleExpression(parts[0].trim(), sheetId);
         const rangeMatch = parts[1].trim().match(/^([A-Z]+\d+):([A-Z]+\d+)$/i);
         if (!rangeMatch) return '#ERROR!';
 

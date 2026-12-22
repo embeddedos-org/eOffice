@@ -52,7 +52,7 @@ versionsRouter.post('/:resourceType/:resourceId', (req: Request, res: Response) 
     data: req.body.data && typeof req.body.data === 'object' ? req.body.data : {},
     message,
     created_at: new Date(),
-    number: versions.length + 1,
+    number: versions.filter((v) => v.ownerId === userId).length + 1,
     ownerId: userId,
   };
   versions.push(version);

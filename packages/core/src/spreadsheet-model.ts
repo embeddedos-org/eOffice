@@ -596,7 +596,7 @@ export class SpreadsheetModel {
       case 'LEFT': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 1) return '#ERROR!';
-        const text = String(this.resolveValue(parts[0].trim(), sheetId));
+        const text = this.resolveText(parts[0].trim(), sheetId);
         const rawCount = parts.length > 1 ? this.resolveValue(parts[1].trim(), sheetId) : 1;
         const countError = this.charCountError(rawCount);
         if (countError !== null) return countError;
@@ -605,7 +605,7 @@ export class SpreadsheetModel {
       case 'RIGHT': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 1) return '#ERROR!';
-        const text = String(this.resolveValue(parts[0].trim(), sheetId));
+        const text = this.resolveText(parts[0].trim(), sheetId);
         const rawCount = parts.length > 1 ? this.resolveValue(parts[1].trim(), sheetId) : 1;
         const countError = this.charCountError(rawCount);
         if (countError !== null) return countError;
@@ -614,7 +614,7 @@ export class SpreadsheetModel {
       case 'MID': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 3) return '#ERROR!';
-        const text = String(this.resolveValue(parts[0].trim(), sheetId));
+        const text = this.resolveText(parts[0].trim(), sheetId);
         const startPos = Number(this.resolveValue(parts[1].trim(), sheetId));
         const rawCount = this.resolveValue(parts[2].trim(), sheetId);
         const countError = this.charCountError(rawCount);
@@ -645,7 +645,7 @@ export class SpreadsheetModel {
       case 'PROPER': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 1) return '#ERROR!';
-        const text = String(this.resolveValue(parts[0].trim(), sheetId));
+        const text = this.resolveText(parts[0].trim(), sheetId);
         // \p{L} (Unicode letter) rather than [a-zA-Z]: an ASCII-only class splits
         // "nino"-style words at their accented letter, so PROPER("nino") with a tilde
         // would return "NinO". The /u flag is required for \p{...} to be a property escape.
@@ -784,9 +784,9 @@ export class SpreadsheetModel {
       case 'SUBSTITUTE': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 3) return '#ERROR!';
-        const text = String(this.resolveValue(parts[0].trim(), sheetId));
-        const oldText = String(this.resolveValue(parts[1].trim(), sheetId));
-        const newText = String(this.resolveValue(parts[2].trim(), sheetId));
+        const text = this.resolveText(parts[0].trim(), sheetId);
+        const oldText = this.resolveText(parts[1].trim(), sheetId);
+        const newText = this.resolveText(parts[2].trim(), sheetId);
         // An empty old_text matches nothing; split('') would put newText
         // between every character.
         if (oldText === '') return text;
@@ -796,8 +796,8 @@ export class SpreadsheetModel {
       case 'SEARCH': {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 2) return '#ERROR!';
-        const findText = String(this.resolveValue(parts[0].trim(), sheetId));
-        const withinText = String(this.resolveValue(parts[1].trim(), sheetId));
+        const findText = this.resolveText(parts[0].trim(), sheetId);
+        const withinText = this.resolveText(parts[1].trim(), sheetId);
         const startNum = parts.length > 2 ? Number(this.resolveValue(parts[2].trim(), sheetId)) - 1 : 0;
         // Number('abc') is NaN, and NaN < 0 is false, so a nonnumeric start_num
         // would reach indexOf, which coerces it to 0 and reports a match.

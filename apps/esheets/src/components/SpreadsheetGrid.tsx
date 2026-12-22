@@ -311,6 +311,11 @@ export default function SpreadsheetGrid({
           onCommitEdit();
           onSelectCell(activeCell.row, activeCell.col + (e.shiftKey ? -1 : 1));
         }
+        if (e.key === 'Enter' || e.key === 'Escape' || e.key === 'Tab') {
+          // The editor that had the focus is about to go away. Without this the
+          // focus falls back to the page and the grid gets no more keys.
+          gridRef.current?.focus({ preventScroll: true });
+        }
         return;
       }
 

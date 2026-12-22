@@ -1365,7 +1365,9 @@ export class SpreadsheetModel {
         // A sign straight after another operator or "(" is a unary sign on the
         // operand to its right, not a split point: the "-" in 10/-(2+3) and in
         // 1--2 belongs to what follows it.
-        if (left.trim() && right.trim() && !/[+\-*/(]$/.test(left.trim())) {
+        // The sign in 1e-5 belongs to the number, not to a subtraction.
+        const inExponent = /(?:^|[^\w.])(?:\d+\.?\d*|\.\d+)e$/i.test(left) && /^\d/.test(right);
+        if (!inExponent && left.trim() && right.trim() && !/[+\-*/(]$/.test(left.trim())) {
           const l = this.evalSimpleExpression(left, sheetId);
           const r = this.evalSimpleExpression(right, sheetId);
           const ln = typeof l === 'number' ? l : Number(l);

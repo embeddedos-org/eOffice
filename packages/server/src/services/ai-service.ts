@@ -148,6 +148,18 @@ class RuleBasedProvider implements AIProvider {
 import { AnthropicProvider } from './providers/anthropic';
 import { OllamaProvider } from './providers/ollama';
 
+/**
+ * Whether the same request can succeed a moment later. Providers report an HTTP
+ * failure as "... error (<status>): <body>".
+ */
+function isRetryable(err: unknown): boolean {
+  const { message = '', cause } = (err ?? {}) as { message?: string; cause?: { code?: string } };
+  const status = Number(/ error \((\d{3})\)/.exec(message)?.[1]);
+  if (status) return status >= 500 || status === 429 || status === 408;
+  // Nothing listens there, for example no local Ollama
+  return cause?.code !== 'ECONNREFUSED' && cause?.code !== 'ENOTFOUND';
+}
+
 // --- AI Service with Fallback Chain ---
 class AIService {
   private providers: AIProvider[] = [];
@@ -182,8 +194,7 @@ class AIService {
           const errMsg = err instanceof Error ? err.message : String(err);
           errors.push(`${provider.name}(attempt ${attempt + 1}): ${errMsg}`);
 
-          // Don't retry on client errors (4xx)
-          if (errMsg.includes('(4')) break;
+          if (!isRetryable(err)) break;
 
           // Wait before retrying (exponential backoff)
           if (attempt < this.maxRetries) {

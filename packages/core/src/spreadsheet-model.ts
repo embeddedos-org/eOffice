@@ -1245,19 +1245,21 @@ export class SpreadsheetModel {
       // "0,B1>0)", which is always true.
       const idx = this.topLevelIndexOf(condition, op);
       if (idx !== -1) {
-        const left = this.evalSimpleExpression(
-          condition.slice(0, idx).trim(),
-          sheetId,
-        );
-        const right = this.evalSimpleExpression(
-          condition.slice(idx + op.length).trim(),
-          sheetId,
-        );
+        const leftExpr = condition.slice(0, idx).trim();
+        const rightExpr = condition.slice(idx + op.length).trim();
+        let left = this.evalSimpleExpression(leftExpr, sheetId);
+        let right = this.evalSimpleExpression(rightExpr, sheetId);
+        // Against empty text, compare as text: Number('') is 0, which made a
+        // cell holding 0 equal to "". resolveValue reads a blank cell as 0 as
+        // well, so a single cell is read again as text, where blank is ''.
+        const withEmpty = left === '' || right === '';
+        if (withEmpty && this.isSingleRef(leftExpr)) left = this.resolveText(leftExpr, sheetId);
+        if (withEmpty && this.isSingleRef(rightExpr)) right = this.resolveText(rightExpr, sheetId);
         const ln = typeof left === 'number' ? left : Number(left);
         const rn = typeof right === 'number' ? right : Number(right);
         // Text on either side would be NaN as a number, so compare as
         // case-insensitive text instead, like other spreadsheets do.
-        const asText = isNaN(ln) || isNaN(rn);
+        const asText = withEmpty || isNaN(ln) || isNaN(rn);
         const l = asText ? String(left).toLowerCase() : ln;
         const r = asText ? String(right).toLowerCase() : rn;
 
@@ -1285,6 +1287,10 @@ export class SpreadsheetModel {
     const value = this.evalSimpleExpression(condition, sheetId);
     if (typeof value === 'number') return value !== 0;
     return value.trim().toUpperCase() === 'TRUE';
+  }
+
+  private isSingleRef(expr: string): boolean {
+    return /^(?:\w+!)?[A-Z]+\d+$/i.test(expr);
   }
 
   /**

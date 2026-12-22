@@ -214,14 +214,30 @@ export function useSpreadsheet() {
     setState((s) => {
       const sheet = s.model.addSheet(name);
       s.model.activeSheetId = sheet.id;
-      return { ...s, revision: s.revision + 1 };
+      return {
+        ...s,
+        activeCell: null,
+        selection: null,
+        editingCell: null,
+        editValue: '',
+        revision: s.revision + 1,
+      };
     });
   }, []);
 
   const removeSheet = useCallback((id: string) => {
     setState((s) => {
-      s.model.removeSheet(id);
-      return { ...s, revision: s.revision + 1 };
+      const wasActive = s.model.activeSheetId === id;
+      if (!s.model.removeSheet(id)) return s;
+      if (!wasActive) return { ...s, revision: s.revision + 1 };
+      return {
+        ...s,
+        activeCell: null,
+        selection: null,
+        editingCell: null,
+        editValue: '',
+        revision: s.revision + 1,
+      };
     });
   }, []);
 

@@ -222,7 +222,8 @@ function htmlToWordXml(html: string): string {
       if (part === '{{B_END}}') { bold = false; continue; }
       if (part === '{{I_START}}') { italic = true; continue; }
       if (part === '{{I_END}}') { italic = false; continue; }
-      if (!part.trim()) continue;
+      // Skip empty parts and leading blanks, but keep a space between two runs.
+      if (!part || (!part.trim() && runs.length === 0)) continue;
 
       let rPr = '';
       if (bold || italic) {

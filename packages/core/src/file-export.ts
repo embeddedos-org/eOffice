@@ -176,6 +176,10 @@ function htmlToMarkdown(html: string): string {
     .replace(/<\/?(ul|ol)[^>]*>/gi, '\n')
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<p\b[^>]*>(.*?)<\/p>/gi, '$1\n\n')
+    // Browsers wrap each line typed in the editor in a <div>. One that opens
+    // a list item or a quote stays on the line of the marker.
+    .replace(/^([->] )<div\b[^>]*>/gim, '$1')
+    .replace(/<\/?div\b[^>]*>/gi, '\n\n')
     .replace(/<[^>]+>/g, '')
     .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')

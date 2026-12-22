@@ -22,6 +22,7 @@ import { connectRouter } from './routes/connect';
 import { swayRouter } from './routes/sway';
 import { notificationsRouter } from './routes/notifications';
 import { auditLog } from './middleware/audit';
+import { apiNotFound, httpError, jsonErrorHandler } from './middleware/error-handler';
 import { sanitizeBody } from './middleware/sanitize';
 import { authenticateToken } from './middleware/auth';
 import { securityHeaders } from './middleware/security-headers';
@@ -56,7 +57,7 @@ app.use(
       if (!origin || allowedOrigins.includes(origin)) {
         callback(null, true);
       } else {
-        callback(new Error('Not allowed by CORS'));
+        callback(httpError(403, 'Not allowed by CORS'));
       }
     },
   }),
@@ -118,8 +119,11 @@ app.use('/api/connect', authenticateToken, connectRouter);
 app.use('/api/sway', authenticateToken, swayRouter);
 app.use('/api/notifications', authenticateToken, notificationsRouter);
 
+app.use('/api', apiNotFound);
+
 // Sentry error handler (must be after all routes)
 app.use(sentryErrorHandler());
+app.use(jsonErrorHandler);
 
 // Create HTTP server for WebSocket upgrade
 const server = http.createServer(app);

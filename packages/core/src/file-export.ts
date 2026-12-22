@@ -153,6 +153,21 @@ function decodeHtmlEntities(s: string): string {
   });
 }
 
+/** A Markdown table from the inside of a <table>. The first row is the header. */
+function tableToMarkdown(table: string): string {
+  const rows = [...table.matchAll(/<tr\b[^>]*>(.*?)<\/tr>/gis)].map(([, row]) =>
+    [...row.matchAll(/<t[dh]\b[^>]*>(.*?)<\/t[dh]>/gis)].map(([, cell]) =>
+      // A cell has to stay on one line, and "|" would start a new cell.
+      cell.replace(/<(?:br|\/p|\/div|\/li)\b[^>]*>|\s+/gi, ' ').replace(/\|/g, '\\|').trim()));
+  const width = Math.max(0, ...rows.map((row) => row.length));
+  if (width === 0) return '';
+
+  rows.splice(1, 0, Array<string>(width).fill('---'));
+  const lines = rows.map((row) =>
+    `| ${Array.from({ length: width }, (_, i) => row[i] ?? '').join(' | ')} |`);
+  return `\n\n${lines.join('\n')}\n\n`;
+}
+
 function htmlToMarkdown(html: string): string {
   // \b after each tag name: <b> must not match <br> or <blockquote>, <i> must
   // not match <img>, <u> must not match <ul>, <p> must not match <pre>.
@@ -174,6 +189,7 @@ function htmlToMarkdown(html: string): string {
     .replace(/<pre\b[^>]*>(.*?)<\/pre>/gi, '```\n$1\n```\n\n')
     .replace(/<li\b[^>]*>(.*?)<\/li>/gi, '- $1\n')
     .replace(/<\/?(ul|ol)[^>]*>/gi, '\n')
+    .replace(/<table\b[^>]*>(.*?)<\/table>/gis, (_table, rows: string) => tableToMarkdown(rows))
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<p\b[^>]*>(.*?)<\/p>/gi, '$1\n\n')
     .replace(/<[^>]+>/g, '')

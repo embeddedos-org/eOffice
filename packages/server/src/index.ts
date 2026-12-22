@@ -47,6 +47,10 @@ const allowedOrigins = process.env.CORS_ORIGINS
       ...Array.from({ length: 14 }, (_, i) => `http://localhost:${5170 + i}`),
     ];
 
+// Take the client address from X-Forwarded-For when the request comes from a
+// trusted proxy. Otherwise everyone behind nginx shares one rate limit.
+app.set('trust proxy', process.env.TRUST_PROXY || 'loopback');
+
 // Security headers
 app.use(securityHeaders);
 

@@ -620,6 +620,9 @@ export class SpreadsheetModel {
         const countError = this.charCountError(rawCount);
         if (countError !== null) return countError;
         const numChars = Number(rawCount);
+        // substring() reads a negative index as 0, which would drop characters
+        // from the end instead of reporting the bad position.
+        if (!Number.isFinite(startPos) || startPos < 1) return '#VALUE!';
         return text.substring(startPos - 1, startPos - 1 + numChars);
       }
       case 'LEN': {

@@ -80,6 +80,14 @@ documentsRouter.put('/:id', (req: Request, res: Response) => {
     const titleErr = validateStringLength(allowed.title, 'title', MAX_TITLE_LENGTH);
     if (titleErr) { res.status(400).json({ error: titleErr }); return; }
   }
+  if (allowed.content != null && typeof allowed.content !== 'string') {
+    res.status(400).json({ error: 'content must be a string' });
+    return;
+  }
+  if (allowed.tags != null && !Array.isArray(allowed.tags)) {
+    res.status(400).json({ error: 'tags must be an array' });
+    return;
+  }
 
   const updated: OwnedDocument = {
     ...existing,

@@ -64,9 +64,10 @@ function createEmptyStats(): DailyStats {
     apiCalls: 0,
     errors: 0,
     crashes: 0,
-    appUsage: {},
-    featureUsage: {},
-    topActions: {},
+    // Keyed by client-supplied names, so without inherited keys like "constructor".
+    appUsage: Object.create(null),
+    featureUsage: Object.create(null),
+    topActions: Object.create(null),
   };
 }
 
@@ -224,11 +225,12 @@ function flushStats(): void {
   statsStore.set(todayStats.date, serialized as any);
 }
 
-// Periodic flush
+// Periodic flush. unref: the timer must not keep a stopped server running, and
+// beforeExit below only fires once nothing else does.
 setInterval(() => {
   if (eventBuffer.length > 0) flushEvents();
   flushStats();
-}, FLUSH_INTERVAL);
+}, FLUSH_INTERVAL).unref();
 
 // Flush on exit
 process.on('beforeExit', () => { flushEvents(); flushStats(); });

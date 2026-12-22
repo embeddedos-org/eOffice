@@ -5,8 +5,20 @@ import { execSync } from 'child_process';
 
 const DB_PATH = process.env.EOFFICE_DB_PATH || path.join(os.homedir(), '.eoffice', 'eoffice.db');
 const BACKUP_DIR = process.env.EOFFICE_BACKUP_DIR || path.join(os.homedir(), '.eoffice', 'backups');
-const MAX_BACKUPS = parseInt(process.env.EOFFICE_MAX_BACKUPS || '7', 10);
-const BACKUP_INTERVAL_MS = parseInt(process.env.EOFFICE_BACKUP_INTERVAL_HOURS || '24', 10) * 60 * 60 * 1000;
+// setInterval() fires every millisecond for a delay above 2^31-1 ms
+const MAX_INTERVAL_HOURS = Math.floor((2 ** 31 - 1) / 3600000);
+const MAX_BACKUPS = positiveInt('EOFFICE_MAX_BACKUPS', 7);
+const BACKUP_INTERVAL_MS = positiveInt('EOFFICE_BACKUP_INTERVAL_HOURS', 24, MAX_INTERVAL_HOURS) * 60 * 60 * 1000;
+
+/** A bad value must not delete every backup or run backups in a loop. */
+function positiveInt(name: string, fallback: number, max = Infinity): number {
+  const raw = process.env[name];
+  if (!raw) return fallback;
+  const value = parseInt(raw, 10);
+  if (value >= 1 && value <= max) return value;
+  console.warn(`[Backup] Ignoring ${name}="${raw}", using ${fallback}`);
+  return fallback;
+}
 
 let backupTimer: ReturnType<typeof setInterval> | null = null;
 

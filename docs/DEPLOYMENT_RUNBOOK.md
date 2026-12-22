@@ -100,6 +100,7 @@ curl -X POST http://localhost:3001/api/auth/register \
 | `NODE_ENV` | `development` | Set to `production` for production |
 | `PORT` | `3001` | API server port |
 | `CORS_ORIGINS` | `localhost:5170-5183` | Comma-separated allowed origins |
+| `TRUST_PROXY` | `loopback` | Comma-separated proxy addresses whose `X-Forwarded-For` is trusted. Set it when the proxy runs on another host or in another container. |
 | `LOG_LEVEL` | `info` | `trace\|debug\|info\|warn\|error\|fatal` |
 
 ### Storage

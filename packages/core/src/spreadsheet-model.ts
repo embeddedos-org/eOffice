@@ -284,7 +284,7 @@ export class SpreadsheetModel {
     formulaIndex: Map<string, { row: number; col: number; key: string }[]>,
   ): string[] {
     const deps: string[] = [];
-    const expr = formula.startsWith('=') ? formula.slice(1) : formula;
+    const expr = this.dropAbsoluteMarkers(formula.startsWith('=') ? formula.slice(1) : formula);
 
     const pushRange = (
       targetId: string,
@@ -353,7 +353,7 @@ export class SpreadsheetModel {
   private evaluateFormula(formula: string, sheetId: string): string | number {
     try {
       const expr = formula.startsWith('=') ? formula.slice(1).trim() : formula.trim();
-      return this.evalExpression(expr, sheetId);
+      return this.evalExpression(this.dropAbsoluteMarkers(expr), sheetId);
     } catch {
       return '#ERROR!';
     }
@@ -1442,6 +1442,18 @@ export class SpreadsheetModel {
       }
     }
     return -1;
+  }
+
+  /**
+   * `$A$1`, `$A1` and `A$1` with the "$" removed. It only says how a reference
+   * changes when it is copied; the cell it names is A1. A quoted string is
+   * matched first and kept, so "$A$1" as text is not changed.
+   */
+  private dropAbsoluteMarkers(expr: string): string {
+    return expr.replace(
+      /"[^"]*"|'[^']*'|(?<![\w$])\$?([A-Z]+)\$?(\d+)(?!\w)/gi,
+      (match: string, col?: string, row?: string) => (col && row ? col + row : match),
+    );
   }
 
   private cellKey(row: number, col: number): string {

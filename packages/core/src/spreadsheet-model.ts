@@ -790,7 +790,13 @@ export class SpreadsheetModel {
         // An empty old_text matches nothing; split('') would put newText
         // between every character.
         if (oldText === '') return text;
-        return text.split(oldText).join(newText);
+        const pieces = text.split(oldText);
+        if (parts.length < 4) return pieces.join(newText);
+        // The fourth argument picks one match, counted from 1.
+        const instance = this.lookupIndex(this.resolveValue(parts[3].trim(), sheetId));
+        if (instance === null) return '#VALUE!';
+        if (instance >= pieces.length) return text;
+        return pieces.slice(0, instance).join(oldText) + newText + pieces.slice(instance).join(oldText);
       }
       case 'FIND':
       case 'SEARCH': {

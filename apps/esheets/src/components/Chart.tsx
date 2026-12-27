@@ -26,6 +26,8 @@ export default function Chart({ type, title, labels, datasets, width = 600, heig
 
   const scaleY = (v: number) => chartH - ((v - Math.min(minVal, 0)) / range) * chartH;
   const stepX = chartW / Math.max(labels.length - 1, 1);
+  // Bars and areas start at zero. With negative values that is above the bottom edge.
+  const zeroY = scaleY(0);
 
   if (type === 'pie') {
     return <PieChart title={title} labels={labels} data={datasets[0]?.data || []} colors={datasets.map((d) => d.color)} width={width} height={height} onClose={onClose} />;
@@ -62,9 +64,9 @@ export default function Chart({ type, title, labels, datasets, width = 600, heig
               const barOffset = di * barW;
               return ds.data.map((v, i) => {
                 const x = (i * chartW) / labels.length + (chartW / labels.length) * 0.2 + barOffset;
-                const h = ((v - Math.min(minVal, 0)) / range) * chartH;
+                const y = scaleY(v);
                 return (
-                  <rect key={`${di}-${i}`} x={x} y={chartH - h} width={barW} height={h}
+                  <rect key={`${di}-${i}`} x={x} y={Math.min(y, zeroY)} width={barW} height={Math.abs(y - zeroY)}
                     fill={ds.color} rx={2} opacity={0.85}>
                     <title>{ds.label}: {v}</title>
                   </rect>
@@ -78,7 +80,7 @@ export default function Chart({ type, title, labels, datasets, width = 600, heig
                 <g key={di}>
                   {type === 'area' && (
                     <polygon
-                      points={`0,${chartH} ${points.join(' ')} ${(ds.data.length - 1) * stepX},${chartH}`}
+                      points={`0,${zeroY} ${points.join(' ')} ${(ds.data.length - 1) * stepX},${zeroY}`}
                       fill={ds.color}
                       opacity={0.15}
                     />
@@ -107,7 +109,7 @@ export default function Chart({ type, title, labels, datasets, width = 600, heig
           })}
 
           {/* X-axis line */}
-          <line x1={0} y1={chartH} x2={chartW} y2={chartH} stroke="#9ca3af" />
+          <line x1={0} y1={zeroY} x2={chartW} y2={zeroY} stroke="#9ca3af" />
           <line x1={0} y1={0} x2={0} y2={chartH} stroke="#9ca3af" />
         </g>
 

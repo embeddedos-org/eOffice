@@ -26,6 +26,58 @@ const SEED_TABLES: TableDef[] = [
   },
 ];
 
+/**
+ * Split CSV text into rows of fields (RFC 4180). A field in quotes may hold
+ * commas, doubled quotes and line breaks, and is kept as it is; other fields
+ * are trimmed. Blank lines are left out.
+ */
+function parseCSV(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let quoted = false;
+  let inQuotes = false;
+
+  const endField = () => {
+    row.push(quoted ? field : field.trim());
+    field = '';
+    quoted = false;
+  };
+  const endRow = () => {
+    const blank = row.length === 0 && !quoted && field.trim() === '';
+    endField();
+    if (!blank) rows.push(row);
+    row = [];
+  };
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch !== '"') {
+        field += ch;
+      } else if (text[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else {
+        inQuotes = false;
+      }
+    } else if (ch === '"' && !quoted && field.trim() === '') {
+      field = '';
+      quoted = true;
+      inQuotes = true;
+    } else if (ch === ',') {
+      endField();
+    } else if (ch === '\n') {
+      endRow();
+    } else if (!quoted || ch.trim() !== '') {
+      // Spaces and the \r of a line end after a closing quote are not text.
+      field += ch;
+    }
+  }
+  endRow();
+  return rows;
+}
+
 export function useDatabase() {
   const [tables, setTables] = useState<TableDef[]>(SEED_TABLES);
   const [selectedTableId, setSelectedTableId] = useState<string | null>(SEED_TABLES[0]?.id ?? null);
@@ -58,9 +110,8 @@ export function useDatabase() {
   }, []);
 
   const importCSV = useCallback((tableId: string, csvText: string) => {
-    const lines = csvText.trim().split('\n');
-    if (lines.length < 2) return;
-    const headers = lines[0].split(',').map((h) => h.trim().replace(/^"|"$/g, ''));
+    const [headers, ...records] = parseCSV(csvText);
+    if (records.length === 0) return;
     setTables((prev) => prev.map((t) => {
       if (t.id !== tableId) return t;
       // Add any missing columns
@@ -72,8 +123,7 @@ export function useDatabase() {
       });
       // Parse rows
       const newRows = [...t.rows];
-      for (let i = 1; i < lines.length; i++) {
-        const vals = lines[i].split(',').map((v) => v.trim().replace(/^"|"$/g, ''));
+      for (const vals of records) {
         const row: Record<string, string> = {};
         headers.forEach((h, j) => { row[h] = vals[j] || ''; });
         newRows.push(row);

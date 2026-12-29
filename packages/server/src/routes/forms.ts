@@ -84,6 +84,11 @@ formsRouter.put('/:id', (req: Request, res: Response) => {
   }
 
   const allowed = pickFields<FormRecord>(req.body, ['title', 'fields']);
+  if (allowed.title !== undefined) {
+    const titleErr = validateStringLength(allowed.title, 'title', MAX_TITLE_LENGTH, 1);
+    if (titleErr) { res.status(400).json({ error: titleErr }); return; }
+  }
+
   const updated: FormRecord = {
     ...form,
     title: (allowed.title as string) ?? form.title,

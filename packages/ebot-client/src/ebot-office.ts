@@ -61,7 +61,10 @@ export class EBotOffice {
       }
 
       if (jsonEnd <= jsonStart) return fallback;
-      return JSON.parse(trimmed.slice(jsonStart, jsonEnd)) as T;
+      const parsed: unknown = JSON.parse(trimmed.slice(jsonStart, jsonEnd));
+      // A model may wrap the list in an object, or the other way round. Callers
+      // rely on the type, so treat that like any other unusable answer.
+      return Array.isArray(parsed) === Array.isArray(fallback) ? (parsed as T) : fallback;
     } catch {
       return fallback;
     }

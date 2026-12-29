@@ -72,14 +72,19 @@ export async function apiClient<T = any>(
     // Try token refresh
     const refreshToken = getRefreshToken();
     if (refreshToken) {
+      // Outside the try block: when the server cannot be reached or cannot
+      // answer now, the refresh token is still good, so keep the session.
+      const refreshRes = await fetch(`${API_URL}/api/auth/refresh`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${refreshToken}`,
+        },
+      });
+      if (refreshRes.status === 429 || refreshRes.status >= 500) {
+        throw new Error(`API Error: ${refreshRes.status}`);
+      }
       try {
-        const refreshRes = await fetch(`${API_URL}/api/auth/refresh`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${refreshToken}`,
-          },
-        });
         if (refreshRes.ok) {
           const data = await refreshRes.json();
           localStorage.setItem(TOKEN_KEY, data.token);

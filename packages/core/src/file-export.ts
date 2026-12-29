@@ -161,6 +161,8 @@ function htmlToMarkdown(html: string): string {
     .replace(/<h2\b[^>]*>(.*?)<\/h2>/gi, '## $1\n\n')
     .replace(/<h3\b[^>]*>(.*?)<\/h3>/gi, '### $1\n\n')
     .replace(/<h4\b[^>]*>(.*?)<\/h4>/gi, '#### $1\n\n')
+    .replace(/<h5\b[^>]*>(.*?)<\/h5>/gi, '##### $1\n\n')
+    .replace(/<h6\b[^>]*>(.*?)<\/h6>/gi, '###### $1\n\n')
     .replace(/<strong\b[^>]*>(.*?)<\/strong>/gi, '**$1**')
     .replace(/<b\b[^>]*>(.*?)<\/b>/gi, '**$1**')
     .replace(/<em\b[^>]*>(.*?)<\/em>/gi, '*$1*')

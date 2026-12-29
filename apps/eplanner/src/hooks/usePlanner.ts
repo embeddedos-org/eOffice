@@ -43,12 +43,35 @@ const SAMPLE_TASKS: Task[] = [
 
 const STORAGE_KEY = 'eplanner-data';
 
-function loadFromStorage(): { tasks: Task[]; columns: KanbanColumn[] } | null {
+function loadFromStorage(): { tasks?: Task[]; columns?: KanbanColumn[] } {
+  let saved: { tasks?: Task[] | null; columns?: KanbanColumn[] | null } | null = null;
   try {
-    const data = localStorage.getItem(STORAGE_KEY);
-    if (data) return JSON.parse(data);
+    saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
   } catch {}
-  return null;
+  // Keep the rest out of the try: a board that is dropped here is replaced by
+  // the sample board, and the sample board is then saved over it.
+  const tasks = saved?.tasks?.filter(Boolean);
+  const columns = saved?.columns?.filter(Boolean);
+  // The counters start again with every page load, so move them past the
+  // ids already in use. Otherwise a new task gets the id of a saved one.
+  nextId = Math.max(nextId, highestId(tasks) + 1);
+  colId = Math.max(colId, highestId(columns) + 1);
+  return { tasks: tasks && withUniqueIds(tasks, uid), columns: columns && withUniqueIds(columns, colUid) };
+}
+
+/** The largest number at the end of ids such as `task-7`, or 0. Numbers of more than 15 digits are not exact, so they are left out. */
+function highestId(items: { id: string }[] = []): number {
+  return items.reduce((max, { id }) => Math.max(max, Number(/-(\d{1,15})$/.exec(id)?.[1] ?? 0)), 0);
+}
+
+/** Boards saved before the counters were moved can hold an id twice: renumber the later one. */
+function withUniqueIds<T extends { id: string }>(items: T[], newId: () => string): T[] {
+  const seen = new Set<string>();
+  return items.map((item) => {
+    const unique = seen.has(item.id) ? { ...item, id: newId() } : item;
+    seen.add(unique.id);
+    return unique;
+  });
 }
 
 function saveToStorage(tasks: Task[], columns: KanbanColumn[]): void {
@@ -58,9 +81,9 @@ function saveToStorage(tasks: Task[], columns: KanbanColumn[]): void {
 }
 
 export function usePlanner() {
-  const saved = loadFromStorage();
-  const [tasks, setTasks] = useState<Task[]>(saved?.tasks ?? SAMPLE_TASKS);
-  const [columns, setColumns] = useState<KanbanColumn[]>(saved?.columns ?? DEFAULT_COLUMNS);
+  const [saved] = useState(loadFromStorage);
+  const [tasks, setTasks] = useState<Task[]>(saved.tasks ?? SAMPLE_TASKS);
+  const [columns, setColumns] = useState<KanbanColumn[]>(saved.columns ?? DEFAULT_COLUMNS);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
 
   const selectedTask = tasks.find((t) => t.id === selectedTaskId) || null;

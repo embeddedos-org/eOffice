@@ -177,7 +177,7 @@ describe('File Export — exportToMarkdown', () => {
   it('keeps a list that comes before underlined text', () => {
     const out = md('<ul><li>Item</li></ul><p>Read the <u>terms</u></p>');
     expect(out).toContain('- Item');
-    expect(out).toContain('Read the __terms__');
+    expect(out).toContain('Read the <u>terms</u>');
   });
 
   it('keeps a blockquote that contains bold text', () => {

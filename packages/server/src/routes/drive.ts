@@ -202,6 +202,10 @@ driveRouter.put('/:id', (req: Request, res: Response) => {
   }
 
   const allowed = pickFields<DriveFile>(req.body, ['name', 'content', 'parentId']);
+  if (allowed.name !== undefined) {
+    const nameErr = validateStringLength(allowed.name, 'name', MAX_TITLE_LENGTH, 1);
+    if (nameErr) { res.status(400).json({ error: nameErr }); return; }
+  }
   const updated: DriveFile = {
     ...file,
     name: (allowed.name as string) ?? file.name,

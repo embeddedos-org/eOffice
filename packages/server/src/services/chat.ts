@@ -119,6 +119,7 @@ export function setupChat(server: HttpServer): WebSocketServer {
             broadcastToChannel(currentUser.channelId, {
               type: 'message',
               messageId,
+              channelId: currentUser.channelId,
               userId: currentUser.id,
               userName: currentUser.name,
               content: msg.content,

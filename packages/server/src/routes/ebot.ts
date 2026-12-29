@@ -12,9 +12,16 @@ ebotRouter.post('/chat', async (req: Request, res: Response) => {
     const { message, messages, context } = req.body;
     const user = (req as AuthRequest).user;
 
-    const chatMessages = messages || [
+    const hasMessages = Array.isArray(messages) && messages.length > 0;
+    if (!hasMessages && (typeof message !== 'string' || !message.trim())) {
+      res.status(400).json({ error: 'message or messages is required' });
+      return;
+    }
+    const contextText = typeof context === 'string' ? context : JSON.stringify(context);
+
+    const chatMessages = hasMessages ? messages : [
       { role: 'system' as const, content: `You are eBot, an AI assistant for the eOffice productivity suite. You help with documents, spreadsheets, presentations, email, and more. The current user is ${user?.username || 'unknown'}.` },
-      ...(context ? [{ role: 'system' as const, content: `Context: ${context}` }] : []),
+      ...(context ? [{ role: 'system' as const, content: `Context: ${contextText}` }] : []),
       { role: 'user' as const, content: message },
     ];
 

@@ -46,7 +46,10 @@ function getEncryptionKey(): Buffer {
     );
     return generated;
   }
-  return Buffer.from(keyHex, 'hex');
+  if (/^[0-9a-f]{64}$/i.test(keyHex)) return Buffer.from(keyHex, 'hex');
+  // AES-256 needs exactly 32 bytes. Longer or non-hex values, such as the output
+  // of `openssl rand -hex 64`, are hashed to that length.
+  return crypto.createHash('sha256').update(keyHex).digest();
 }
 
 let cachedKey: Buffer | null = null;

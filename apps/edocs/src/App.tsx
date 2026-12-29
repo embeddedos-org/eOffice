@@ -152,15 +152,30 @@ function EdocsApp() {
     setCharCount(text.length);
   }, []);
 
-  const persistActiveDoc = useCallback(() => {
+  const persistActiveDoc = useCallback((docTitle = title) => {
     if (!activeDocId) return;
     const htmlContent = editorRef.current?.innerHTML || '';
     setDocuments((prev) =>
       prev.map((d) =>
-        d.id === activeDocId ? { ...d, title, content: htmlContent, lastModified: Date.now() } : d
+        d.id === activeDocId ? { ...d, title: docTitle, content: htmlContent, lastModified: Date.now() } : d
       )
     );
   }, [activeDocId, title]);
+
+  const handleTitleChange = useCallback(
+    (newTitle: string) => {
+      setTitle(newTitle);
+      if (!activeDocId) return;
+      setAutoSaveStatus('unsaved');
+      if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
+      autoSaveTimer.current = setTimeout(() => {
+        setAutoSaveStatus('saving');
+        persistActiveDoc(newTitle);
+        setTimeout(() => setAutoSaveStatus('saved'), 600);
+      }, 1500);
+    },
+    [activeDocId, persistActiveDoc]
+  );
 
   const handleContentChange = useCallback(
     (newContent: string) => {
@@ -433,7 +448,7 @@ function EdocsApp() {
     <div className="edocs-app">
       <TopBar
         title={title}
-        onTitleChange={setTitle}
+        onTitleChange={handleTitleChange}
         ebotSidebarOpen={ebotSidebarOpen}
         onToggleEBot={() => setEbotSidebarOpen((prev) => !prev)}
         connected={ebotConnected}

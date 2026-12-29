@@ -55,7 +55,13 @@ export default function InputDialog({
             value={value}
             onChange={(e) => setValue(e.target.value)}
             placeholder={placeholder}
-            onKeyDown={(e) => { if (e.key === 'Enter') handleSubmit(); if (e.key === 'Escape') onCancel(); }}
+            onKeyDown={(e) => {
+              // While an input method is composing, these keys belong to it.
+              // Safari reports the last one as key code 229 instead.
+              if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+              if (e.key === 'Enter') handleSubmit();
+              if (e.key === 'Escape') onCancel();
+            }}
           />
         </label>
         <div className="dialog-actions">

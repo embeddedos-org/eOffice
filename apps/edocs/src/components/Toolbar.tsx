@@ -247,10 +247,11 @@ export default function Toolbar({
       <div className="toolbar-group">
         <DropdownMenu trigger={<span title="Insert Table">⊞</span>}>
           <div className="toolbar-table-insert">
-            <label>
+            {/* A click in the menu closes it, so keep clicks on the size fields inside. */}
+            <label onClick={(e) => e.stopPropagation()}>
               Rows: <input type="number" min={1} max={20} value={tableRows} onChange={(e) => setTableRows(+e.target.value)} className="toolbar-table-input" />
             </label>
-            <label>
+            <label onClick={(e) => e.stopPropagation()}>
               Cols: <input type="number" min={1} max={10} value={tableCols} onChange={(e) => setTableCols(+e.target.value)} className="toolbar-table-input" />
             </label>
             <button className="toolbar-table-insert-btn" onClick={() => onInsertTable(tableRows, tableCols)}>

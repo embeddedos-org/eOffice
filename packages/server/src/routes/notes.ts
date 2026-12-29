@@ -92,11 +92,20 @@ notesRouter.put('/:id', (req: Request, res: Response) => {
 
   const allowed = pickFields<OwnedNote>(req.body, ['title', 'content', 'tags', 'pinned']);
 
+  if (allowed.title !== undefined) {
+    const titleErr = validateStringLength(allowed.title, 'title', MAX_TITLE_LENGTH, 1);
+    if (titleErr) { res.status(400).json({ error: titleErr }); return; }
+  }
+  if (allowed.content !== undefined) {
+    const contentErr = validateStringLength(allowed.content, 'content', MAX_CONTENT_LENGTH);
+    if (contentErr) { res.status(400).json({ error: contentErr }); return; }
+  }
+
   const updated: OwnedNote = {
     ...existing,
     title: (allowed.title as string) ?? existing.title,
     content: (allowed.content as string) ?? existing.content,
-    tags: Array.isArray(allowed.tags) ? allowed.tags as string[] : existing.tags,
+    tags: Array.isArray(allowed.tags) ? allowed.tags.filter((t: unknown) => typeof t === 'string' && t.length <= MAX_TAG_LENGTH) : existing.tags,
     pinned: typeof allowed.pinned === 'boolean' ? allowed.pinned : existing.pinned,
     updated_at: new Date(),
   };

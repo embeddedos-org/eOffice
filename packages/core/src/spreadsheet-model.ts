@@ -1342,6 +1342,18 @@ export class SpreadsheetModel {
     return -1;
   }
 
+  /** Index of the last `op` outside parentheses and quoted strings, or -1. */
+  private lastTopLevelIndexOf(expr: string, op: string): number {
+    let found = -1;
+    let from = 0;
+    for (;;) {
+      const next = this.topLevelIndexOf(expr.slice(from), op);
+      if (next === -1) return found;
+      found = from + next;
+      from = found + op.length;
+    }
+  }
+
   private evalSimpleExpression(expr: string, sheetId: string): string | number {
     const trimmed = expr.trim();
 
@@ -1396,7 +1408,7 @@ export class SpreadsheetModel {
         // A sign straight after another operator or "(" is a unary sign on the
         // operand to its right, not a split point: the "-" in 10/-(2+3) and in
         // 1--2 belongs to what follows it.
-        if (left.trim() && right.trim() && !/[+\-*/(]$/.test(left.trim())) {
+        if (left.trim() && right.trim() && !/[+\-*/^(]$/.test(left.trim())) {
           const l = this.evalSimpleExpression(left, sheetId);
           const r = this.evalSimpleExpression(right, sheetId);
           const ln = typeof l === 'number' ? l : Number(l);
@@ -1422,7 +1434,7 @@ export class SpreadsheetModel {
       if (depth === 0 && (ch === '*' || ch === '/')) {
         const left = trimmed.slice(0, i);
         const right = trimmed.slice(i + 1);
-        if (left.trim() && right.trim() && !/[+\-*/(]$/.test(left.trim())) {
+        if (left.trim() && right.trim() && !/[+\-*/^(]$/.test(left.trim())) {
           const l = this.evalSimpleExpression(left, sheetId);
           const r = this.evalSimpleExpression(right, sheetId);
           const ln = typeof l === 'number' ? l : Number(l);
@@ -1432,6 +1444,17 @@ export class SpreadsheetModel {
           return ch === '*' ? ln * rn : ln / rn;
         }
       }
+    }
+
+    // Powers bind tighter than * and /, and a chain is read from left to right
+    // as spreadsheets do: 2^3^2 is 64. A sign in front stays with the base, so
+    // -A1^2 is the square of -A1, also as in Excel.
+    const caret = this.lastTopLevelIndexOf(trimmed, '^');
+    if (caret > 0 && trimmed.slice(caret + 1).trim()) {
+      const base = this.evalSimpleExpression(trimmed.slice(0, caret), sheetId);
+      const exponent = this.evalSimpleExpression(trimmed.slice(caret + 1), sheetId);
+      const result = Math.pow(Number(base), Number(exponent));
+      return Number.isFinite(result) ? result : '#ERROR!';
     }
 
     // A unary sign on a whole operand, e.g. -(2+3) or -SUM(A1:A2). Checked

@@ -46,11 +46,13 @@ tasksRouter.post('/boards', (req: Request, res: Response) => {
   const titleErr = validateStringLength(title, 'title', MAX_TITLE_LENGTH);
   if (titleErr) { res.status(400).json({ error: titleErr }); return; }
 
+  // A board without columns has nowhere to put a task, so it gets the default ones.
+  const names: string[] = Array.isArray(columns) ? columns.filter((c: unknown) => typeof c === 'string') : [];
   const now = new Date();
   const board: Board = {
     id: crypto.randomUUID(),
     title,
-    columns: Array.isArray(columns) ? columns.filter((c: unknown) => typeof c === 'string') : ['To Do', 'In Progress', 'Done'],
+    columns: names.length > 0 ? names : ['To Do', 'In Progress', 'Done'],
     tasks: [],
     created_at: now,
     updated_at: now,
@@ -94,6 +96,11 @@ tasksRouter.post('/boards/:id/tasks', (req: Request, res: Response) => {
 
   const titleErr = validateStringLength(title, 'title', MAX_TITLE_LENGTH);
   if (titleErr) { res.status(400).json({ error: titleErr }); return; }
+
+  if (typeof column === 'string' && !board.columns.includes(column)) {
+    res.status(400).json({ error: 'column is not on this board' });
+    return;
+  }
 
   const validPriorities = ['high', 'medium', 'low'];
   const task: TaskItem = {

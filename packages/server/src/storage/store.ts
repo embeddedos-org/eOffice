@@ -65,10 +65,24 @@ export class FileStore<T> implements DataStore<T> {
   }
 
   set(key: string, value: T): void {
+    let fp: string;
     try {
-      fs.writeFileSync(this.filePath(key), JSON.stringify(value, null, 2));
+      fp = this.filePath(key);
     } catch (err) {
       console.error(`FileStore write error for key "${key}":`, err instanceof Error ? err.message : err);
+      return;
+    }
+    // Write beside the record and rename over it: a write that stops half way
+    // (disk full, process killed) must not leave a truncated record behind.
+    const tmp = `${fp}.${process.pid}.tmp`;
+    try {
+      fs.writeFileSync(tmp, JSON.stringify(value, null, 2));
+      fs.renameSync(tmp, fp);
+    } catch (err) {
+      console.error(`FileStore write error for key "${key}":`, err instanceof Error ? err.message : err);
+      fs.rmSync(tmp, { force: true });
+      // The caller must not answer "saved" for something that was not.
+      throw err;
     }
   }
 

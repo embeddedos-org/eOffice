@@ -153,8 +153,16 @@ function EdocsApp() {
   }, []);
 
   const persistActiveDoc = useCallback(() => {
-    if (!activeDocId) return;
     const htmlContent = editorRef.current?.innerHTML || '';
+    if (!activeDocId) {
+      // Text typed before any document was opened: keep it as a new document.
+      const hasContent = editorRef.current?.textContent?.trim() || editorRef.current?.querySelector('img, table');
+      if (!hasContent) return;
+      const id = generateId();
+      setDocuments((prev) => [...prev, { id, title, content: htmlContent, lastModified: Date.now() }]);
+      setActiveDocId(id);
+      return;
+    }
     setDocuments((prev) =>
       prev.map((d) =>
         d.id === activeDocId ? { ...d, title, content: htmlContent, lastModified: Date.now() } : d

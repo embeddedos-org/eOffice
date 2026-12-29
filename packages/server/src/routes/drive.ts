@@ -202,6 +202,25 @@ driveRouter.put('/:id', (req: Request, res: Response) => {
   }
 
   const allowed = pickFields<DriveFile>(req.body, ['name', 'content', 'parentId']);
+  if (allowed.parentId !== undefined && allowed.parentId !== null) {
+    const newParentId = allowed.parentId as string;
+    const parent = store.get(newParentId);
+    if (!parent || parent.ownerId !== userId || parent.deleted || parent.type !== 'folder') {
+      res.status(400).json({ error: 'Parent folder not found' });
+      return;
+    }
+    // Walk up from the new parent: reaching the file itself means a cycle.
+    const seen = new Set<string>();
+    let ancestorId: string | null = newParentId;
+    while (ancestorId !== null && !seen.has(ancestorId)) {
+      if (ancestorId === file.id) {
+        res.status(400).json({ error: 'A folder cannot be moved into itself or one of its subfolders' });
+        return;
+      }
+      seen.add(ancestorId);
+      ancestorId = store.get(ancestorId)?.parentId ?? null;
+    }
+  }
   const updated: DriveFile = {
     ...file,
     name: (allowed.name as string) ?? file.name,

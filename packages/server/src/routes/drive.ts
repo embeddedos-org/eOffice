@@ -6,6 +6,7 @@ import fs from 'fs';
 import multer from 'multer';
 import { AuthRequest, pickFields } from '../middleware/auth';
 import { validateStringLength, MAX_TITLE_LENGTH } from '../middleware/validate';
+import { uploadFileName } from '../middleware/upload-name';
 import { FileStore } from '../storage/store';
 
 interface DriveFile {
@@ -109,7 +110,7 @@ driveRouter.post('/upload', upload.single('file'), (req: Request, res: Response)
 
   const driveFile: DriveFile = {
     id: crypto.randomUUID(),
-    name: file.originalname,
+    name: uploadFileName(file.originalname),
     type: 'file',
     mimeType: file.mimetype,
     parentId,

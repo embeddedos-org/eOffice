@@ -13,6 +13,7 @@ import {
 import { AuthRequest } from '../middleware/auth';
 import { emailSendLimiter } from '../middleware/rate-limit';
 import { validateEmail, validateStringLength, MAX_TITLE_LENGTH, MAX_CONTENT_LENGTH, MAX_NAME_LENGTH } from '../middleware/validate';
+import { uploadFileName } from '../middleware/upload-name';
 import { FileStore } from '../storage/store';
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024 } });
@@ -216,7 +217,7 @@ emailRouter.post('/messages/send', emailSendLimiter, upload.array('attachments',
 
     const files = (req as AuthRequest & { files?: Express.Multer.File[] }).files;
     const attachments = files?.map((f) => ({
-      filename: f.originalname,
+      filename: uploadFileName(f.originalname),
       content: f.buffer,
       contentType: f.mimetype,
     }));

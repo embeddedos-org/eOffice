@@ -186,11 +186,28 @@ function htmlToMarkdown(html: string): string {
     .trim();
 }
 
+/** Replace each <li> of an <ol> with its number; <li> in a <ul> stays. */
+function numberListItems(html: string): string {
+  // The open lists, innermost last: the items so far, or null for a <ul>.
+  const lists: Array<number | null> = [];
+  return html.replace(/<(\/?)(ul|ol|li)\b[^>]*>/gi, (tag, close: string, name: string) => {
+    if (name.toLowerCase() !== 'li') {
+      if (close) lists.pop();
+      else lists.push(name.toLowerCase() === 'ol' ? 0 : null);
+      return tag;
+    }
+    const count = lists[lists.length - 1];
+    if (close || count === null || count === undefined) return tag;
+    lists[lists.length - 1] = count + 1;
+    return `${count + 1}. `;
+  });
+}
+
 function htmlToWordXml(html: string): string {
   const paragraphs: string[] = [];
 
   // Process paragraph by paragraph
-  const blocks = html
+  const blocks = numberListItems(html)
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/p>/gi, '\n\n')
     .replace(/<\/div>/gi, '\n')

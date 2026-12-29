@@ -148,7 +148,11 @@ function PieChart({ title, labels, data, colors, width, height, onClose }: {
     const labelX = cx + (r * 0.65) * Math.cos(midAngle);
     const labelY = cy + (r * 0.65) * Math.sin(midAngle);
     const pct = Math.round((v / total) * 100);
-    const slice = { d: `M${cx},${cy} L${x1},${y1} A${r},${r} 0 ${largeArc},1 ${x2},${y2} Z`, color: colors[i] || CHART_COLORS[i % CHART_COLORS.length], label: labels[i], pct, labelX, labelY };
+    // An arc that ends where it starts is not drawn, so a slice that is the whole pie needs two arcs.
+    const d = v === total
+      ? `M${cx},${cy - r} A${r},${r} 0 1,1 ${cx},${cy + r} A${r},${r} 0 1,1 ${cx},${cy - r} Z`
+      : `M${cx},${cy} L${x1},${y1} A${r},${r} 0 ${largeArc},1 ${x2},${y2} Z`;
+    const slice = { d, color: colors[i] || CHART_COLORS[i % CHART_COLORS.length], label: labels[i], pct, labelX, labelY };
     startAngle = endAngle;
     return slice;
   });

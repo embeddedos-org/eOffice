@@ -143,7 +143,7 @@ export class EmailService {
 
   async getFolders(): Promise<EmailFolder[]> {
     if (!this.imapClient) throw new Error('Not connected');
-    const mailboxes = await this.imapClient.list();
+    const mailboxes = await this.imapClient.list({ statusQuery: { messages: true, unseen: true } });
     return mailboxes.map((mb) => ({
       name: mb.name,
       path: mb.path,

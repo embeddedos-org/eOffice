@@ -152,6 +152,7 @@ export default function SpreadsheetGrid({
   const handleCellClick = useCallback(
     (row: number, col: number) => {
       if (editingCell) {
+        if (editingCell.row === row && editingCell.col === col) return;
         onCommitEdit();
       }
       onSelectCell(row, col);
@@ -161,19 +162,26 @@ export default function SpreadsheetGrid({
 
   const handleCellDoubleClick = useCallback(
     (row: number, col: number) => {
+      if (editingCell?.row === row && editingCell.col === col) return;
       onStartEditing(row, col);
     },
-    [onStartEditing],
+    [editingCell, onStartEditing],
   );
 
   const handleMouseDown = useCallback(
     (row: number, col: number, e: React.MouseEvent) => {
       if (e.button !== 0) return;
+      if (editingCell) {
+        // A click inside the open editor only moves the text cursor.
+        if (editingCell.row === row && editingCell.col === col) return;
+        // Selecting a cell closes the editor, so save what was typed first.
+        onCommitEdit();
+      }
       isDragging.current = true;
       dragStart.current = { row, col };
       onSelectCell(row, col);
     },
-    [onSelectCell],
+    [editingCell, onCommitEdit, onSelectCell],
   );
 
   const handleMouseEnter = useCallback(

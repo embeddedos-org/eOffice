@@ -346,6 +346,9 @@ export default function SpreadsheetGrid({
           break;
         default:
           if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) {
+            // The editor takes focus before the browser inserts the character,
+            // so without this the first key lands in it a second time.
+            e.preventDefault();
             onStartEditing(row, col);
             onEditValueChange(e.key);
           }

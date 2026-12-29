@@ -58,6 +58,7 @@ export default function NoteEditor({ note, onUpdate }: NoteEditorProps) {
   const [tagInput, setTagInput] = useState('');
   const [viewMode, setViewMode] = useState<'raw' | 'rendered'>('raw');
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingRef = useRef<{ id: string; updates: { title?: string; content?: string } } | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -79,15 +80,24 @@ export default function NoteEditor({ note, onUpdate }: NoteEditorProps) {
     autoResize();
   }, [content, autoResize]);
 
+  const flushUpdate = useCallback(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    const pending = pendingRef.current;
+    pendingRef.current = null;
+    if (pending) onUpdate(pending.id, pending.updates);
+  }, [onUpdate]);
+
   const debouncedUpdate = useCallback(
     (field: 'title' | 'content', value: string) => {
+      pendingRef.current = { id: note.id, updates: { ...pendingRef.current?.updates, [field]: value } };
       if (debounceRef.current) clearTimeout(debounceRef.current);
-      debounceRef.current = setTimeout(() => {
-        onUpdate(note.id, { [field]: value });
-      }, 400);
+      debounceRef.current = setTimeout(flushUpdate, 400);
     },
-    [note.id, onUpdate],
+    [note.id, flushUpdate],
   );
+
+  // Save what is still waiting before another note opens or the editor closes.
+  useEffect(() => flushUpdate, [note.id, flushUpdate]);
 
   const handleTitleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;

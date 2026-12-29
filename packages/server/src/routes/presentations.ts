@@ -116,36 +116,7 @@ presentationsRouter.post('/:id/slides', (req: Request, res: Response) => {
   res.status(201).json(slide);
 });
 
-presentationsRouter.put('/:id/slides/:slideId', (req: Request, res: Response) => {
-  const userId = (req as AuthRequest).user?.id;
-  const pres = store.get(req.params.id);
-  if (!pres || pres.ownerId !== userId) {
-    res.status(404).json({ error: 'Presentation not found' });
-    return;
-  }
-  const idx = pres.slides.findIndex((s) => s.id === req.params.slideId);
-  if (idx === -1) { res.status(404).json({ error: 'Slide not found' }); return; }
-
-  const allowed = pickFields<SlideRecord>(req.body, ['content', 'notes', 'layout']);
-  pres.slides[idx] = { ...pres.slides[idx], ...allowed };
-  pres.updated_at = new Date();
-  store.set(pres.id, pres);
-  res.json(pres.slides[idx]);
-});
-
-presentationsRouter.delete('/:id/slides/:slideId', (req: Request, res: Response) => {
-  const userId = (req as AuthRequest).user?.id;
-  const pres = store.get(req.params.id);
-  if (!pres || pres.ownerId !== userId) {
-    res.status(404).json({ error: 'Presentation not found' });
-    return;
-  }
-  pres.slides = pres.slides.filter((s) => s.id !== req.params.slideId);
-  pres.updated_at = new Date();
-  store.set(pres.id, pres);
-  res.status(204).send();
-});
-
+// Must stay above /:id/slides/:slideId, which would take "reorder" as a slide id.
 presentationsRouter.put('/:id/slides/reorder', (req: Request, res: Response) => {
   const userId = (req as AuthRequest).user?.id;
   const pres = store.get(req.params.id);
@@ -176,4 +147,34 @@ presentationsRouter.put('/:id/slides/reorder', (req: Request, res: Response) => 
   pres.updated_at = new Date();
   store.set(pres.id, pres);
   res.json(pres);
+});
+
+presentationsRouter.put('/:id/slides/:slideId', (req: Request, res: Response) => {
+  const userId = (req as AuthRequest).user?.id;
+  const pres = store.get(req.params.id);
+  if (!pres || pres.ownerId !== userId) {
+    res.status(404).json({ error: 'Presentation not found' });
+    return;
+  }
+  const idx = pres.slides.findIndex((s) => s.id === req.params.slideId);
+  if (idx === -1) { res.status(404).json({ error: 'Slide not found' }); return; }
+
+  const allowed = pickFields<SlideRecord>(req.body, ['content', 'notes', 'layout']);
+  pres.slides[idx] = { ...pres.slides[idx], ...allowed };
+  pres.updated_at = new Date();
+  store.set(pres.id, pres);
+  res.json(pres.slides[idx]);
+});
+
+presentationsRouter.delete('/:id/slides/:slideId', (req: Request, res: Response) => {
+  const userId = (req as AuthRequest).user?.id;
+  const pres = store.get(req.params.id);
+  if (!pres || pres.ownerId !== userId) {
+    res.status(404).json({ error: 'Presentation not found' });
+    return;
+  }
+  pres.slides = pres.slides.filter((s) => s.id !== req.params.slideId);
+  pres.updated_at = new Date();
+  store.set(pres.id, pres);
+  res.status(204).send();
 });

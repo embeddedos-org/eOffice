@@ -31,7 +31,8 @@ notesRouter.get('/', (req: Request, res: Response) => {
 
   const tag = req.query.tag as string | undefined;
   if (tag) {
-    notes = notes.filter((n) => n.tags.includes(tag));
+    // As NoteBook.findByTag() in @eoffice/core does.
+    notes = notes.filter((n) => n.tags.some((t) => t.toLowerCase() === tag.toLowerCase()));
   }
 
   res.json({ notes, total: notes.length });

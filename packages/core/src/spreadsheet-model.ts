@@ -322,7 +322,7 @@ export class SpreadsheetModel {
       match = crossSheetRange.exec(expr);
     }
 
-    const crossSheetRef = /(\w+)!([A-Z]+\d+)(?!:)/gi;
+    const crossSheetRef = /(\w+)!([A-Z]+\d+)(?![:\d])/gi;
     match = crossSheetRef.exec(expr);
     while (match !== null) {
       const targetSheet = this.sheets.find((s) => s.name === match![1]);
@@ -335,7 +335,7 @@ export class SpreadsheetModel {
       match = crossSheetRef.exec(expr);
     }
 
-    const rangePattern = /(?<!\w!)([A-Z]+\d+):([A-Z]+\d+)/gi;
+    const rangePattern = /(?<!\w!)(?<![A-Z])([A-Z]+\d+):([A-Z]+\d+)/gi;
     match = rangePattern.exec(expr);
     while (match !== null) {
       const start = this.parseCellRef(match[1]);

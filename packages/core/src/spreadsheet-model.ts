@@ -553,7 +553,7 @@ export class SpreadsheetModel {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 2) return '#ERROR!';
         const rangeValues = this.rangeSlots(parts[0], sheetId);
-        const criteria = this.resolveValue(parts[1].trim(), sheetId);
+        const criteria = this.evalSimpleExpression(parts[1].trim(), sheetId);
         const sumRange = parts.length > 2 ? this.rangeSlots(parts[2], sheetId) : rangeValues;
 
         let total = 0;
@@ -571,7 +571,7 @@ export class SpreadsheetModel {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 2) return '#ERROR!';
         const rangeValues = this.resolveRangeOrArgs(parts[0].trim(), sheetId);
-        const criteria = this.resolveValue(parts[1].trim(), sheetId);
+        const criteria = this.evalSimpleExpression(parts[1].trim(), sheetId);
         let count = 0;
         for (const val of rangeValues) {
           if (this.matchesCriteria(val, criteria)) count++;
@@ -582,7 +582,7 @@ export class SpreadsheetModel {
         const parts = this.splitTopLevelCommas(argsStr);
         if (parts.length < 2) return '#ERROR!';
         const rangeValues = this.rangeSlots(parts[0], sheetId);
-        const criteria = this.resolveValue(parts[1].trim(), sheetId);
+        const criteria = this.evalSimpleExpression(parts[1].trim(), sheetId);
         const avgRange = parts.length > 2 ? this.rangeSlots(parts[2], sheetId) : rangeValues;
 
         let total = 0;
@@ -1099,6 +1099,11 @@ export class SpreadsheetModel {
    * "..." or '...' strings, so =SUBSTITUTE(A1,",",";") gets three arguments.
    */
   private splitTopLevelCommas(str: string): string[] {
+    return this.splitTopLevel(str, ',');
+  }
+
+  /** Split at each `separator` outside parentheses and outside quoted strings. */
+  private splitTopLevel(str: string, separator: string): string[] {
     const parts: string[] = [];
     let depth = 0;
     let quote = '';
@@ -1113,7 +1118,7 @@ export class SpreadsheetModel {
       } else if (ch === ')') {
         depth--;
       }
-      if (ch === ',' && depth === 0 && !quote) {
+      if (ch === separator && depth === 0 && !quote) {
         parts.push(current);
         current = '';
       } else {
@@ -1342,6 +1347,12 @@ export class SpreadsheetModel {
     return -1;
   }
 
+  /** One side of `&` as text; a blank cell is empty text, not 0. */
+  private joinOperand(operand: string, sheetId: string): string {
+    if (/^(?:\w+!)?[A-Z]+\d+$/i.test(operand)) return this.resolveText(operand, sheetId);
+    return String(this.evalSimpleExpression(operand, sheetId));
+  }
+
   private evalSimpleExpression(expr: string, sheetId: string): string | number {
     const trimmed = expr.trim();
 
@@ -1352,6 +1363,14 @@ export class SpreadsheetModel {
 
     const num = Number(trimmed);
     if (!isNaN(num) && trimmed.length > 0) return num;
+
+    // Joining text binds less tightly than arithmetic, so it is split first:
+    // "Total: "&A1+A2 joins the sum.
+    const operands = this.splitTopLevel(trimmed, '&');
+    if (operands.length > 1) {
+      if (operands.some((operand) => !operand.trim())) return '#ERROR!';
+      return operands.map((operand) => this.joinOperand(operand.trim(), sheetId)).join('');
+    }
 
     // A whole function call used as an operand, e.g. SUM(A1:A2) in SUM(A1:A2)*2
     // or NOW() in NOW()+1. Same test as the single-call branch in

@@ -13,6 +13,13 @@ export interface ChatResponse {
   };
 }
 
+/** A response that says who wrote it. */
+export interface AIResult extends ChatResponse {
+  provider: string;
+  /** True for the canned text of the rule-based provider: no AI has answered. */
+  fallback: boolean;
+}
+
 export interface AIProvider {
   readonly name: string;
   isAvailable(): boolean;
@@ -168,7 +175,7 @@ class AIService {
     console.log(`AI Service initialized. Available providers: ${available.join(', ')}`);
   }
 
-  async chat(messages: ChatMessage[]): Promise<ChatResponse> {
+  async chat(messages: ChatMessage[]): Promise<AIResult> {
     const errors: string[] = [];
 
     for (const provider of this.providers) {
@@ -177,7 +184,7 @@ class AIService {
       for (let attempt = 0; attempt <= this.maxRetries; attempt++) {
         try {
           const response = await provider.chat(messages);
-          return response;
+          return { ...response, provider: provider.name, fallback: provider instanceof RuleBasedProvider };
         } catch (err) {
           const errMsg = err instanceof Error ? err.message : String(err);
           errors.push(`${provider.name}(attempt ${attempt + 1}): ${errMsg}`);
@@ -198,68 +205,60 @@ class AIService {
   }
 
   // Convenience methods that use chat internally
-  async summarize(text: string): Promise<string> {
-    const resp = await this.chat([
+  async summarize(text: string): Promise<AIResult> {
+    return this.chat([
       { role: 'system', content: 'Summarize the following text concisely. Return only the summary.' },
       { role: 'user', content: text },
     ]);
-    return resp.content;
   }
 
-  async rewrite(text: string, style: string): Promise<string> {
-    const resp = await this.chat([
+  async rewrite(text: string, style: string): Promise<AIResult> {
+    return this.chat([
       { role: 'system', content: `Rewrite the following text in a ${style} style. Return only the rewritten text.` },
       { role: 'user', content: text },
     ]);
-    return resp.content;
   }
 
-  async grammarCheck(text: string): Promise<string> {
-    const resp = await this.chat([
+  async grammarCheck(text: string): Promise<AIResult> {
+    return this.chat([
       { role: 'system', content: 'Check the following text for grammar and spelling errors. List issues found and provide the corrected version.' },
       { role: 'user', content: text },
     ]);
-    return resp.content;
   }
 
-  async translate(text: string, targetLanguage: string): Promise<string> {
-    const resp = await this.chat([
+  async translate(text: string, targetLanguage: string): Promise<AIResult> {
+    return this.chat([
       { role: 'system', content: `Translate the following text to ${targetLanguage}. Return only the translation.` },
       { role: 'user', content: text },
     ]);
-    return resp.content;
   }
 
-  async generateFormula(description: string): Promise<string> {
-    const resp = await this.chat([
+  async generateFormula(description: string): Promise<AIResult> {
+    return this.chat([
       { role: 'system', content: 'Generate a spreadsheet formula for the given description. Return only the formula starting with =.' },
       { role: 'user', content: description },
     ]);
-    return resp.content;
   }
 
-  async generateSlides(topic: string, numSlides: number): Promise<string> {
-    const resp = await this.chat([
+  async generateSlides(topic: string, numSlides: number): Promise<AIResult> {
+    return this.chat([
       { role: 'system', content: `Generate ${numSlides} presentation slides about the given topic. Format as JSON array of {title, bullets: string[]}.` },
       { role: 'user', content: topic },
     ]);
-    return resp.content;
   }
 
-  async analyzeData(data: string, question: string): Promise<string> {
-    const resp = await this.chat([
+  async analyzeData(data: string, question: string): Promise<AIResult> {
+    return this.chat([
       { role: 'system', content: 'Analyze the following data and answer the question.' },
       { role: 'user', content: `Data:\n${data}\n\nQuestion: ${question}` },
     ]);
-    return resp.content;
   }
 
-  async smartCompose(context: string, text: string): Promise<string> {
-    const resp = await this.chat([
+  async smartCompose(context: string, text: string): Promise<AIResult> {
+    return this.chat([
       { role: 'system', content: 'Complete the following text based on the context. Return only the completion.' },
       { role: 'user', content: `Context: ${context}\n\nText to complete: ${text}` },
     ]);
-    return resp.content;
   }
 
   // Get status of all providers

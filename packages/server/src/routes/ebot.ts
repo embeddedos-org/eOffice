@@ -1,10 +1,13 @@
 import { Router, Request, Response } from 'express';
-import { aiService } from '../services/ai-service';
+import { aiService, AIResult } from '../services/ai-service';
 import { ragService } from '../services/rag';
 import { AuthRequest } from '../middleware/auth';
 
 
 export const ebotRouter = Router();
+
+/** Who answered. `fallback: true` marks canned text, given when no AI provider could answer. */
+const source = ({ provider, model, fallback }: AIResult) => ({ provider, model, fallback });
 
 // POST /api/ebot/chat — Main chat endpoint
 ebotRouter.post('/chat', async (req: Request, res: Response) => {
@@ -21,7 +24,7 @@ ebotRouter.post('/chat', async (req: Request, res: Response) => {
     const response = await aiService.chat(chatMessages);
     res.json({
       response: response.content,
-      model: response.model,
+      ...source(response),
       usage: response.usage,
     });
   } catch (error) {
@@ -36,7 +39,7 @@ ebotRouter.post('/complete', async (req: Request, res: Response) => {
   try {
     const { text, context } = req.body;
     const result = await aiService.smartCompose(context || '', text);
-    res.json({ completion: result });
+    res.json({ completion: result.content, ...source(result) });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
     res.status(500).json({ error: 'Completion failed', details: message });
@@ -49,7 +52,7 @@ ebotRouter.post('/summarize', async (req: Request, res: Response) => {
     const { text } = req.body;
     if (!text) { res.status(400).json({ error: 'text is required' }); return; }
     const summary = await aiService.summarize(text);
-    res.json({ summary, response: summary });
+    res.json({ summary: summary.content, response: summary.content, ...source(summary) });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
     res.status(500).json({ error: 'Summarization failed', details: message });
@@ -62,7 +65,7 @@ ebotRouter.post('/rewrite', async (req: Request, res: Response) => {
     const { text, style } = req.body;
     if (!text) { res.status(400).json({ error: 'text is required' }); return; }
     const result = await aiService.rewrite(text, style || 'professional');
-    res.json({ result, response: result });
+    res.json({ result: result.content, response: result.content, ...source(result) });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
     res.status(500).json({ error: 'Rewrite failed', details: message });
@@ -75,7 +78,7 @@ ebotRouter.post('/grammar', async (req: Request, res: Response) => {
     const { text } = req.body;
     if (!text) { res.status(400).json({ error: 'text is required' }); return; }
     const result = await aiService.grammarCheck(text);
-    res.json({ corrections: result, response: result });
+    res.json({ corrections: result.content, response: result.content, ...source(result) });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
     res.status(500).json({ error: 'Grammar check failed', details: message });
@@ -88,7 +91,7 @@ ebotRouter.post('/translate', async (req: Request, res: Response) => {
     const { text, targetLanguage } = req.body;
     if (!text) { res.status(400).json({ error: 'text is required' }); return; }
     const result = await aiService.translate(text, targetLanguage || 'Spanish');
-    res.json({ translation: result, response: result });
+    res.json({ translation: result.content, response: result.content, ...source(result) });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
     res.status(500).json({ error: 'Translation failed', details: message });
@@ -101,7 +104,7 @@ ebotRouter.post('/formula', async (req: Request, res: Response) => {
     const { description } = req.body;
     if (!description) { res.status(400).json({ error: 'description is required' }); return; }
     const formula = await aiService.generateFormula(description);
-    res.json({ formula, response: formula });
+    res.json({ formula: formula.content, response: formula.content, ...source(formula) });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
     res.status(500).json({ error: 'Formula generation failed', details: message });
@@ -114,7 +117,7 @@ ebotRouter.post('/slides', async (req: Request, res: Response) => {
     const { topic, numSlides } = req.body;
     if (!topic) { res.status(400).json({ error: 'topic is required' }); return; }
     const slides = await aiService.generateSlides(topic, numSlides || 5);
-    res.json({ slides, response: JSON.stringify(slides) });
+    res.json({ slides: slides.content, response: JSON.stringify(slides.content), ...source(slides) });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
     res.status(500).json({ error: 'Slide generation failed', details: message });
@@ -127,7 +130,7 @@ ebotRouter.post('/analyze', async (req: Request, res: Response) => {
     const { data, question } = req.body;
     if (!data || !question) { res.status(400).json({ error: 'data and question are required' }); return; }
     const analysis = await aiService.analyzeData(data, question);
-    res.json({ analysis, response: analysis });
+    res.json({ analysis: analysis.content, response: analysis.content, ...source(analysis) });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
     res.status(500).json({ error: 'Analysis failed', details: message });
@@ -153,7 +156,7 @@ ebotRouter.post('/task-extract', async (req: Request, res: Response) => {
       tasks = [{ task: response.content, priority: 'medium' }];
     }
 
-    res.json({ tasks, response: response.content });
+    res.json({ tasks, response: response.content, ...source(response) });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
     res.status(500).json({ error: 'Task extraction failed', details: message });

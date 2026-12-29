@@ -153,6 +153,9 @@ function EdocsApp() {
   }, []);
 
   const persistActiveDoc = useCallback(() => {
+    // A pending auto-save belongs to this document. If it ran after another one
+    // was opened, it would save that one's text under this document's id.
+    if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
     if (!activeDocId) return;
     const htmlContent = editorRef.current?.innerHTML || '';
     setDocuments((prev) =>

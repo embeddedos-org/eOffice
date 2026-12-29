@@ -94,7 +94,8 @@ emailRouter.post('/accounts/:id/test', async (req: Request, res: Response) => {
 
 async function getService(accountId: string): Promise<EmailService> {
   let service = activeServices.get(accountId);
-  if (service) return service;
+  if (service?.isConnected()) return service;
+  activeServices.delete(accountId);
 
   const account = getAccountWithPassword(accountId);
   if (!account) throw new Error('Account not found');

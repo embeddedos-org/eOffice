@@ -76,6 +76,15 @@ presentationsRouter.put('/:id', (req: Request, res: Response) => {
   }
 
   const allowed = pickFields<PresentationRecord>(req.body, ['title', 'theme']);
+  if (allowed.title !== undefined) {
+    const titleErr = validateStringLength(allowed.title, 'title', MAX_TITLE_LENGTH, 1);
+    if (titleErr) { res.status(400).json({ error: titleErr }); return; }
+  }
+  if (allowed.theme !== undefined && typeof allowed.theme !== 'string') {
+    res.status(400).json({ error: 'theme must be a string' });
+    return;
+  }
+
   const updated: PresentationRecord = {
     ...item,
     title: (allowed.title as string) ?? item.title,
@@ -127,6 +136,12 @@ presentationsRouter.put('/:id/slides/:slideId', (req: Request, res: Response) =>
   if (idx === -1) { res.status(404).json({ error: 'Slide not found' }); return; }
 
   const allowed = pickFields<SlideRecord>(req.body, ['content', 'notes', 'layout']);
+  for (const [field, value] of Object.entries(allowed)) {
+    if (typeof value !== 'string') {
+      res.status(400).json({ error: `${field} must be a string` });
+      return;
+    }
+  }
   pres.slides[idx] = { ...pres.slides[idx], ...allowed };
   pres.updated_at = new Date();
   store.set(pres.id, pres);

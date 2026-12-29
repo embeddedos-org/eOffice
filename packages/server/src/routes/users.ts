@@ -32,6 +32,10 @@ usersRouter.post('/register', registerLimiter, async (req: Request, res: Respons
       return;
     }
 
+    if (typeof password !== 'string') {
+      res.status(400).json({ error: 'password must be a string' });
+      return;
+    }
     const passwordErr = validatePasswordStrength(password);
     if (passwordErr) { res.status(400).json({ error: passwordErr }); return; }
 
@@ -65,6 +69,10 @@ usersRouter.post('/login', loginLimiter, async (req: Request, res: Response) => 
     const { username, password } = req.body;
     if (!username || !password) {
       res.status(400).json({ error: 'username and password are required' });
+      return;
+    }
+    if (typeof username !== 'string' || typeof password !== 'string') {
+      res.status(400).json({ error: 'username and password must be strings' });
       return;
     }
 

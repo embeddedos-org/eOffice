@@ -15,6 +15,7 @@ interface SpreadsheetState {
 }
 
 export interface MergedCell {
+  sheetId: string;
   startRow: number;
   startCol: number;
   endRow: number;
@@ -169,7 +170,8 @@ export function useSpreadsheet() {
       if (startRow === endRow && startCol === endCol) return s;
       // Check if already merged
       const exists = s.mergedCells.some(
-        (m) => m.startRow === startRow && m.startCol === startCol && m.endRow === endRow && m.endCol === endCol,
+        (m) => m.sheetId === s.model.activeSheetId
+          && m.startRow === startRow && m.startCol === startCol && m.endRow === endRow && m.endCol === endCol,
       );
       if (exists) return s;
       // Keep top-left cell value, clear others
@@ -184,7 +186,7 @@ export function useSpreadsheet() {
       }
       return {
         ...s,
-        mergedCells: [...s.mergedCells, { startRow, startCol, endRow, endCol }],
+        mergedCells: [...s.mergedCells, { sheetId: s.model.activeSheetId, startRow, startCol, endRow, endCol }],
         revision: s.revision + 1,
       };
     });
@@ -195,7 +197,7 @@ export function useSpreadsheet() {
       if (!s.selection) return s;
       const { startRow, startCol } = s.selection;
       const filtered = s.mergedCells.filter(
-        (m) => !(m.startRow === startRow && m.startCol === startCol),
+        (m) => !(m.sheetId === s.model.activeSheetId && m.startRow === startRow && m.startCol === startCol),
       );
       if (filtered.length === s.mergedCells.length) return s;
       return { ...s, mergedCells: filtered, revision: s.revision + 1 };
@@ -359,7 +361,7 @@ export function useSpreadsheet() {
     revision: state.revision,
     frozenRows: state.frozenRows,
     frozenCols: state.frozenCols,
-    mergedCells: state.mergedCells,
+    mergedCells: state.mergedCells.filter((m) => m.sheetId === state.model.activeSheetId),
     setCell,
     selectCell,
     setSelection,

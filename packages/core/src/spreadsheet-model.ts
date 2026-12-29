@@ -447,9 +447,7 @@ export class SpreadsheetModel {
         for (let r = start.row; r <= end.row; r++) {
           const cell = sheet.cells[this.cellKey(r, start.col)];
           const cellVal = cell ? (cell.computedValue !== undefined ? cell.computedValue : cell.value) : '';
-          const sv = typeof searchVal === 'number' ? searchVal : String(searchVal);
-          const cv = typeof cellVal === 'number' ? cellVal : (isNaN(Number(cellVal)) ? String(cellVal) : Number(cellVal));
-          if (String(sv).toLowerCase() === String(cv).toLowerCase()) {
+          if (this.lookupEquals(searchVal, cellVal)) {
             const targetCol = start.col + colIndex - 1;
             if (targetCol > end.col) return '#REF!';
             const targetCell = sheet.cells[this.cellKey(r, targetCol)];
@@ -480,7 +478,7 @@ export class SpreadsheetModel {
         for (let c = start.col; c <= end.col; c++) {
           const cell = sheet.cells[this.cellKey(start.row, c)];
           const cellVal = cell ? (cell.computedValue !== undefined ? cell.computedValue : cell.value) : '';
-          if (String(searchVal).toLowerCase() === String(cellVal).toLowerCase()) {
+          if (this.lookupEquals(searchVal, cellVal)) {
             const targetRow = start.row + rowIndex - 1;
             if (targetRow > end.row) return '#REF!';
             const targetCell = sheet.cells[this.cellKey(targetRow, c)];
@@ -538,7 +536,7 @@ export class SpreadsheetModel {
           const c = isColumn ? start.col : start.col + i;
           const cell = sheet.cells[this.cellKey(r, c)];
           const cellVal = cell ? (cell.computedValue !== undefined ? cell.computedValue : cell.value) : '';
-          if (String(searchVal).toLowerCase() === String(cellVal).toLowerCase()) {
+          if (this.lookupEquals(searchVal, cellVal)) {
             return i + 1;
           }
         }
@@ -926,6 +924,22 @@ export class SpreadsheetModel {
     if (!Number.isFinite(n)) return null;
     const idx = Math.trunc(n);
     return idx >= 1 ? idx : null;
+  }
+
+  /**
+   * Whether a VLOOKUP, HLOOKUP or MATCH lookup value equals a cell's value.
+   * Numbers compare as numbers, so 2.5 finds a cell typed as "2.50" and a
+   * formula that gives 2.5. Other values compare as text without regard to
+   * case. A blank cell is empty text, not the number 0.
+   */
+  private lookupEquals(searchVal: unknown, cellVal: unknown): boolean {
+    const key = (v: unknown): string | number => {
+      if (typeof v === 'number') return v;
+      const text = String(v);
+      const n = text.trim() === '' ? NaN : Number(text);
+      return Number.isNaN(n) ? text.toLowerCase() : n;
+    };
+    return key(searchVal) === key(cellVal);
   }
 
   private matchesCriteria(value: string | number, criteria: string | number): boolean {

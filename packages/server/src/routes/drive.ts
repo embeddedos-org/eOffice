@@ -136,7 +136,7 @@ driveRouter.get('/download/:id', (req: Request, res: Response) => {
 
   if (file.filePath && fs.existsSync(file.filePath)) {
     res.download(file.filePath, file.name);
-  } else if (file.content) {
+  } else if (file.content || (file.type === 'file' && !file.filePath)) {
     res.setHeader('Content-Disposition', `attachment; filename="${file.name}"`);
     res.setHeader('Content-Type', file.mimeType || 'application/octet-stream');
     res.send(file.content);

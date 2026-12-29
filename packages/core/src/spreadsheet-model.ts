@@ -41,6 +41,10 @@ export class SpreadsheetModel {
   addSheet(name: string): Sheet {
     const sheet = this.createSheet(name);
     this.sheets.push(sheet);
+    // A formula on another sheet may already name this one (=Data!A1 typed
+    // before Data was added) and show #REF!; recompute it now, not at the
+    // next edit.
+    this.recalculate();
     return sheet;
   }
 
@@ -52,6 +56,9 @@ export class SpreadsheetModel {
     if (this.activeSheetId === id) {
       this.activeSheetId = this.sheets[0].id;
     }
+    // Formulas that read the removed sheet must show #REF! now, not keep
+    // the values they had until some other cell is edited.
+    this.recalculate();
     return true;
   }
 

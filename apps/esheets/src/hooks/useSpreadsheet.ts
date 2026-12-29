@@ -56,7 +56,7 @@ export function useSpreadsheet() {
   const selectCell = useCallback((row: number, col: number) => {
     setState((s) => {
       const cell = s.model.getCell(s.model.activeSheetId, row, col);
-      const displayValue = cell?.formula ? `=${cell.formula}` : cell?.value || '';
+      const displayValue = cell?.value || '';
       return {
         ...s,
         activeCell: { row, col },
@@ -81,7 +81,7 @@ export function useSpreadsheet() {
   const startEditing = useCallback((row: number, col: number) => {
     setState((s) => {
       const cell = s.model.getCell(s.model.activeSheetId, row, col);
-      const editVal = cell?.formula ? `=${cell.formula}` : cell?.value || '';
+      const editVal = cell?.value || '';
       return {
         ...s,
         editingCell: { row, col },
@@ -148,8 +148,7 @@ export function useSpreadsheet() {
           const targetRow = s.activeCell.row + r;
           const targetCol = s.activeCell.col + c;
           if (cell) {
-            const value = cell.formula ? `=${cell.formula}` : cell.value;
-            s.model.setCell(s.model.activeSheetId, targetRow, targetCol, value);
+            s.model.setCell(s.model.activeSheetId, targetRow, targetCol, cell.value);
             if (cell.format) {
               s.model.setCellFormat(s.model.activeSheetId, targetRow, targetCol, cell.format);
             }

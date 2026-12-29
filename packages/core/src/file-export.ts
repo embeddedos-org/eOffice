@@ -161,6 +161,9 @@ function htmlToMarkdown(html: string): string {
     .replace(/<h2\b[^>]*>(.*?)<\/h2>/gi, '## $1\n\n')
     .replace(/<h3\b[^>]*>(.*?)<\/h3>/gi, '### $1\n\n')
     .replace(/<h4\b[^>]*>(.*?)<\/h4>/gi, '#### $1\n\n')
+    // "**word **" is not bold in Markdown, so move spaces out of the tags.
+    .replace(/((?:<(?:strong|b|em|i)\b[^>]*>)+)((?:\s|&nbsp;)+)/gi, '$2$1')
+    .replace(/((?:\s|&nbsp;)+)((?:<\/(?:strong|b|em|i)>)+)/gi, '$2$1')
     .replace(/<strong\b[^>]*>(.*?)<\/strong>/gi, '**$1**')
     .replace(/<b\b[^>]*>(.*?)<\/b>/gi, '**$1**')
     .replace(/<em\b[^>]*>(.*?)<\/em>/gi, '*$1*')

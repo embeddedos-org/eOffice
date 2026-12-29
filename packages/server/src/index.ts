@@ -70,6 +70,7 @@ app.use((_req, res, next) => {
   if (INSTANCE_ID === 'canary') res.setHeader('X-Canary', 'true');
   next();
 });
+app.use(requestLogger);
 app.use(globalLimiter);
 app.use(auditLog);
 app.use(sanitizeBody);

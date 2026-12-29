@@ -6,6 +6,9 @@ export function requestLogger(req: Request, res: Response, next: NextFunction): 
   const requestId = logger.generateRequestId();
   const start = Date.now();
 
+  // Without the query string: it can hold search text and other user data
+  const url = req.originalUrl.split('?')[0];
+
   // Attach request ID to response headers
   res.setHeader('X-Request-Id', requestId);
 
@@ -18,14 +21,14 @@ export function requestLogger(req: Request, res: Response, next: NextFunction): 
     const logData = {
       requestId,
       method: req.method,
-      url: req.originalUrl,
+      url,
       status: res.statusCode,
       duration,
       ip: req.ip || req.socket.remoteAddress,
       userAgent: req.get('user-agent')?.substring(0, 100),
     };
 
-    recordRequest(req.method, req.originalUrl, res.statusCode, duration);
+    recordRequest(req.method, url, res.statusCode, duration);
 
     if (res.statusCode >= 500) {
       logger.error('Request failed', logData);

@@ -48,8 +48,14 @@ function loadNotes(): Note[] {
   return [];
 }
 
-function saveNotes(notes: Note[]): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
+/** Returns false when the browser refuses, usually because its storage is full. */
+function saveNotes(notes: Note[]): boolean {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function loadNotebooks(): Notebook[] {
@@ -82,11 +88,12 @@ function EnotesApp() {
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<'date' | 'title' | 'modified'>('modified');
   const [ebotPanelOpen, setEbotPanelOpen] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
 
   const selectedNote = notes.find((n) => n.id === selectedNoteId) ?? null;
 
   useEffect(() => {
-    saveNotes(notes);
+    setSaveFailed(!saveNotes(notes));
   }, [notes]);
 
   useEffect(() => {
@@ -199,6 +206,11 @@ function EnotesApp() {
         onAddSection={addSection}
       />
       <div className="editor-area">
+        {saveFailed && (
+          <div className="ebot-error" role="alert">
+            Your last changes are not saved. Browser storage may be full: remove large images or old notes.
+          </div>
+        )}
         {selectedNote ? (
           <>
             <NoteEditor note={selectedNote} onUpdate={updateNote} />

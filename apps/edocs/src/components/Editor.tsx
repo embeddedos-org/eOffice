@@ -108,15 +108,14 @@ const Editor = forwardRef<HTMLDivElement, EditorProps>(
       const el = editorEl.current;
       if (!el || !findText) return;
       const regex = new RegExp(findText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-      // SECURITY: escape replacement text before injecting into HTML to prevent
-      // DOM-XSS via crafted find/replace values.
-      const escapedReplacement = replaceText
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-      el.innerHTML = el.innerHTML.replace(regex, escapedReplacement);
+      // SECURITY: change text nodes only. The replacement is never parsed as
+      // HTML, and tags and attributes cannot match the search text.
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const node = walker.currentNode as Text;
+        const replaced = node.data.replace(regex, () => replaceText);
+        if (replaced !== node.data) node.data = replaced;
+      }
       handleInput();
       setMatchCount(0);
     }, [editorEl, findText, replaceText, handleInput]);

@@ -208,6 +208,8 @@ function htmlToWordXml(html: string): string {
       if (/<\/b>|<\/strong>/i.test(tag)) return '{{B_END}}';
       if (/<i\b|<em\b/i.test(tag)) return '{{I_START}}';
       if (/<\/i>|<\/em>/i.test(tag)) return '{{I_END}}';
+      if (/<u\b/i.test(tag)) return '{{U_START}}';
+      if (/<\/u>/i.test(tag)) return '{{U_END}}';
       if (/<li\b/i.test(tag)) return '• ';
       return '';
     });
@@ -216,19 +218,23 @@ function htmlToWordXml(html: string): string {
     const parts = text.split(/({{[A-Z_]+}})/);
     let bold = false;
     let italic = false;
+    let underline = false;
 
     for (const part of parts) {
       if (part === '{{B_START}}') { bold = true; continue; }
       if (part === '{{B_END}}') { bold = false; continue; }
       if (part === '{{I_START}}') { italic = true; continue; }
       if (part === '{{I_END}}') { italic = false; continue; }
+      if (part === '{{U_START}}') { underline = true; continue; }
+      if (part === '{{U_END}}') { underline = false; continue; }
       if (!part.trim()) continue;
 
       let rPr = '';
-      if (bold || italic) {
+      if (bold || italic || underline) {
         rPr = '<w:rPr>';
         if (bold) rPr += '<w:b/>';
         if (italic) rPr += '<w:i/>';
+        if (underline) rPr += '<w:u w:val="single"/>';
         rPr += '</w:rPr>';
       }
       // `part` is still HTML text (&amp;, &lt;, &nbsp;); decode it so that

@@ -41,6 +41,10 @@ export class SpreadsheetModel {
   addSheet(name: string): Sheet {
     const sheet = this.createSheet(name);
     this.sheets.push(sheet);
+    // A formula on another sheet may already name this one (=Data!A1 typed
+    // before Data was added) and show #REF!; recompute it now, not at the
+    // next edit.
+    this.recalculate();
     return sheet;
   }
 
@@ -52,6 +56,9 @@ export class SpreadsheetModel {
     if (this.activeSheetId === id) {
       this.activeSheetId = this.sheets[0].id;
     }
+    // Formulas that read the removed sheet must show #REF! now, not keep
+    // the values they had until some other cell is edited.
+    this.recalculate();
     return true;
   }
 
@@ -450,9 +457,7 @@ export class SpreadsheetModel {
           if (nearRow !== null && r !== start.row + nearRow) continue;
           const cell = sheet.cells[this.cellKey(r, start.col)];
           const cellVal = cell ? (cell.computedValue !== undefined ? cell.computedValue : cell.value) : '';
-          const sv = typeof searchVal === 'number' ? searchVal : String(searchVal);
-          const cv = typeof cellVal === 'number' ? cellVal : (isNaN(Number(cellVal)) ? String(cellVal) : Number(cellVal));
-          if (nearRow !== null || String(sv).toLowerCase() === String(cv).toLowerCase()) {
+          if (nearRow !== null || this.lookupEquals(searchVal, cellVal)) {
             const targetCol = start.col + colIndex - 1;
             if (targetCol > end.col) return '#REF!';
             const targetCell = sheet.cells[this.cellKey(r, targetCol)];
@@ -487,7 +492,7 @@ export class SpreadsheetModel {
           if (nearCol !== null && c !== start.col + nearCol) continue;
           const cell = sheet.cells[this.cellKey(start.row, c)];
           const cellVal = cell ? (cell.computedValue !== undefined ? cell.computedValue : cell.value) : '';
-          if (nearCol !== null || String(searchVal).toLowerCase() === String(cellVal).toLowerCase()) {
+          if (nearCol !== null || this.lookupEquals(searchVal, cellVal)) {
             const targetRow = start.row + rowIndex - 1;
             if (targetRow > end.row) return '#REF!';
             const targetCell = sheet.cells[this.cellKey(targetRow, c)];
@@ -556,7 +561,7 @@ export class SpreadsheetModel {
           const c = isColumn ? start.col : start.col + i;
           const cell = sheet.cells[this.cellKey(r, c)];
           const cellVal = cell ? (cell.computedValue !== undefined ? cell.computedValue : cell.value) : '';
-          if (String(searchVal).toLowerCase() === String(cellVal).toLowerCase()) {
+          if (this.lookupEquals(searchVal, cellVal)) {
             return i + 1;
           }
         }
@@ -978,6 +983,22 @@ export class SpreadsheetModel {
     return found;
   }
 
+  /**
+   * Whether a VLOOKUP, HLOOKUP or MATCH lookup value equals a cell's value.
+   * Numbers compare as numbers, so 2.5 finds a cell typed as "2.50" and a
+   * formula that gives 2.5. Other values compare as text without regard to
+   * case. A blank cell is empty text, not the number 0.
+   */
+  private lookupEquals(searchVal: unknown, cellVal: unknown): boolean {
+    const key = (v: unknown): string | number => {
+      if (typeof v === 'number') return v;
+      const text = String(v);
+      const n = text.trim() === '' ? NaN : Number(text);
+      return Number.isNaN(n) ? text.toLowerCase() : n;
+    };
+    return key(searchVal) === key(cellVal);
+  }
+
   private matchesCriteria(value: string | number, criteria: string | number): boolean {
     const strCriteria = String(criteria);
     const strValue = String(value);
@@ -996,6 +1017,16 @@ export class SpreadsheetModel {
     }
     if (strCriteria.startsWith('<>') || strCriteria.startsWith('!=')) {
       return strValue.toLowerCase() !== strCriteria.slice(2).toLowerCase();
+    }
+    // "=x" is the equals operator, the counterpart of "<>x": "=apple" matches
+    // a cell holding apple and "=5" a cell holding 5. Without this the "=" was
+    // part of the text compared below, so nothing matched. What follows the
+    // "=" is matched like criteria with no operator, wildcards included; text
+    // that itself starts with an operator ("=>5") is compared as it is.
+    if (strCriteria.startsWith('=')) {
+      const operand = strCriteria.slice(1);
+      if (/^[<>=!]/.test(operand)) return strValue.toLowerCase() === operand.toLowerCase();
+      return this.matchesCriteria(value, operand);
     }
     if (strCriteria.includes('*') || strCriteria.includes('?')) {
       const escaped = strCriteria.replace(/([.+^${}()|[\]\\])/g, '\\$1');

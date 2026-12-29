@@ -101,6 +101,11 @@ export function listBackups(): Array<{ name: string; size: number; created: Date
   }
 }
 
+/** Path of a backup from listBackups(), or null when there is none by that name. */
+export function findBackup(name: string): string | null {
+  return listBackups().some((backup) => backup.name === name) ? path.join(BACKUP_DIR, name) : null;
+}
+
 export function startAutoBackup(): void {
   if (backupTimer) return;
   // Initial backup on startup

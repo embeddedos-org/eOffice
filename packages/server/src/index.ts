@@ -35,7 +35,6 @@ import { requestLogger } from './middleware/request-logger';
 import { startAutoBackup, stopAutoBackup } from './services/backup';
 import { backupRouter } from './routes/backup';
 import { analyticsRouter } from './routes/analytics';
-import { analyticsTracker } from './middleware/analytics-tracker';
 
 const app = express();
 const PORT = parseInt(process.env.PORT || '3001', 10);
@@ -117,6 +116,11 @@ app.use('/api/drive', authenticateToken, driveRouter);
 app.use('/api/connect', authenticateToken, connectRouter);
 app.use('/api/sway', authenticateToken, swayRouter);
 app.use('/api/notifications', authenticateToken, notificationsRouter);
+app.use('/api/admin/backups', authenticateToken, backupRouter);
+// Telemetry is opt-in (docs/privacy-invariants.md)
+if (process.env.EOFFICE_ANALYTICS === 'true') {
+  app.use('/api/analytics', authenticateToken, analyticsRouter);
+}
 
 // Sentry error handler (must be after all routes)
 app.use(sentryErrorHandler());

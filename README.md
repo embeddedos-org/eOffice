@@ -68,9 +68,9 @@ notifications, sync helpers).
   versioned HTTP API.
 - **`@eoffice/server`** — Express API server (default port `3001`) with REST
   routes for auth, documents, notes, spreadsheets, presentations, tasks,
-  forms, versions, email, databases, drive, connect, sway, notifications and
-  eBot (route files for analytics and backup exist but are not mounted in
-  `packages/server/src/index.ts`); JWT auth middleware, rate limiting, input sanitising,
+  forms, versions, email, databases, drive, connect, sway, notifications,
+  eBot and database backups (admins only), plus usage analytics when
+  `EOFFICE_ANALYTICS=true`; JWT auth middleware, rate limiting, input sanitising,
   security headers and audit logging; WebSocket services for collaboration,
   signalling and chat; and SQLite (`better-sqlite3`, the default) or JSON-file
   storage (`STORAGE_BACKEND=file`).

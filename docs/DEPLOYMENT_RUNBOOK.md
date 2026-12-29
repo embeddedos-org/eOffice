@@ -129,6 +129,12 @@ curl -X POST http://localhost:3001/api/auth/register \
 | `EOFFICE_MAX_BACKUPS` | `7` | Max backups to retain |
 | `EOFFICE_BACKUP_INTERVAL_HOURS` | `24` | Auto-backup interval |
 
+### Usage Analytics
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `EOFFICE_ANALYTICS` | off | `true` serves `/api/analytics`. Events are stored on the server with the user id, IP address and browser of the sender. Reports are for admins only. |
+
 ### Clustering
 
 | Variable | Default | Description |

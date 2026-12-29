@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { AuthRequest, authorizeRole } from '../middleware/auth';
-import { createBackup, listBackups, restoreBackup } from '../services/backup';
+import { createBackup, findBackup, listBackups, restoreBackup } from '../services/backup';
 
 export const backupRouter = Router();
 
@@ -27,8 +27,11 @@ backupRouter.post('/restore', authorizeRole('admin'), (req: Request, res: Respon
     res.status(400).json({ error: 'backupName is required' });
     return;
   }
-  const backupDir = process.env.EOFFICE_BACKUP_DIR || require('path').join(require('os').homedir(), '.eoffice', 'backups');
-  const backupPath = require('path').join(backupDir, backupName);
+  const backupPath = findBackup(backupName);
+  if (!backupPath) {
+    res.status(404).json({ error: 'Backup not found' });
+    return;
+  }
   const ok = restoreBackup(backupPath);
   if (ok) {
     res.json({ status: 'restored', from: backupName, message: 'Restart the server to use the restored database.' });

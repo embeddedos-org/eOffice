@@ -153,10 +153,33 @@ function decodeHtmlEntities(s: string): string {
   });
 }
 
+/**
+ * Turn <ul> and <ol> into Markdown lists, innermost list first, so that a
+ * nested list is already Markdown when its item is indented.
+ */
+function listsToMarkdown(html: string): string {
+  const innermostList = /<(ul|ol)\b[^>]*>((?:(?!<(?:ul|ol)\b).)*?)<\/\1>/gis;
+  let result = html;
+  let previous: string;
+  do {
+    previous = result;
+    result = result.replace(innermostList, (_list, tag: string, content: string) => {
+      let count = 0;
+      const items = content.replace(/<li\b[^>]*>(.*?)<\/li>/gis, (_item, text: string) => {
+        const marker = tag.toLowerCase() === 'ol' ? `${++count}. ` : '- ';
+        const indent = ' '.repeat(marker.length);
+        return `${marker}${text.trim().replace(/\n+/g, `\n${indent}`)}\n`;
+      });
+      return `\n${items}\n`;
+    });
+  } while (result !== previous);
+  return result;
+}
+
 function htmlToMarkdown(html: string): string {
   // \b after each tag name: <b> must not match <br> or <blockquote>, <i> must
   // not match <img>, <u> must not match <ul>, <p> must not match <pre>.
-  return html
+  return listsToMarkdown(html)
     .replace(/<h1\b[^>]*>(.*?)<\/h1>/gi, '# $1\n\n')
     .replace(/<h2\b[^>]*>(.*?)<\/h2>/gi, '## $1\n\n')
     .replace(/<h3\b[^>]*>(.*?)<\/h3>/gi, '### $1\n\n')

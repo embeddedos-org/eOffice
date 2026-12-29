@@ -77,7 +77,14 @@ export function restoreBackup(backupPath: string): boolean {
       fs.copyFileSync(DB_PATH, preRestorePath);
     }
 
-    fs.copyFileSync(backupPath, DB_PATH);
+    // Swap the file in, so a connection that is still open keeps writing to the
+    // old one, and drop the old write-ahead log: SQLite would replay it into the
+    // restored database.
+    const incoming = DB_PATH + '.restoring';
+    fs.copyFileSync(backupPath, incoming);
+    fs.renameSync(incoming, DB_PATH);
+    fs.rmSync(DB_PATH + '-wal', { force: true });
+    fs.rmSync(DB_PATH + '-shm', { force: true });
     console.log(`[Backup] Restored from: ${path.basename(backupPath)}`);
     return true;
   } catch (err) {

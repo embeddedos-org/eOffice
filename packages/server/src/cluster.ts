@@ -15,18 +15,26 @@ if (cluster.isPrimary) {
     cluster.fork();
   }
 
+  let shuttingDown = false;
+
   cluster.on('exit', (worker, code, signal) => {
+    if (shuttingDown) {
+      if (Object.keys(cluster.workers ?? {}).length === 0) process.exit(0);
+      return;
+    }
     console.error(`[Cluster] Worker ${worker.process.pid} died (code=${code}, signal=${signal}). Restarting...`);
     // Restart dead workers with a small delay to avoid crash loops
-    setTimeout(() => cluster.fork(), 1000);
+    setTimeout(() => { if (!shuttingDown) cluster.fork(); }, 1000);
   });
 
   // Graceful shutdown: send SIGTERM to all workers
   const shutdown = () => {
+    shuttingDown = true;
     console.log('[Cluster] Shutting down all workers...');
     for (const id in cluster.workers) {
       cluster.workers[id]?.process.kill('SIGTERM');
     }
+    // Workers force their own exit after 10 seconds; this is the last resort
     setTimeout(() => process.exit(0), 15000);
   };
 

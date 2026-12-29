@@ -163,7 +163,7 @@ driveRouter.post('/', (req: Request, res: Response) => {
     type: type === 'folder' ? 'folder' : 'file',
     parentId: parentId ?? null,
     content: content ?? '',
-    size: (content ?? '').length,
+    size: Buffer.byteLength(content ?? ''),
     created_at: now,
     updated_at: now,
     ownerId: userId,
@@ -207,7 +207,7 @@ driveRouter.put('/:id', (req: Request, res: Response) => {
     name: (allowed.name as string) ?? file.name,
     content: (allowed.content as string) ?? file.content,
     parentId: allowed.parentId !== undefined ? (allowed.parentId as string | null) : file.parentId,
-    size: allowed.content ? (allowed.content as string).length : file.size,
+    size: typeof allowed.content === 'string' ? Buffer.byteLength(allowed.content) : file.size,
     updated_at: new Date(),
   };
   store.set(updated.id, updated);

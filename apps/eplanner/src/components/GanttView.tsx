@@ -11,6 +11,8 @@ const PRIORITY_COLORS: Record<string, string> = {
 
 const ASSIGNEE_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899'];
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 function getAssigneeColor(name: string): string {
   let hash = 0;
   for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
@@ -30,31 +32,27 @@ export default function GanttView({ tasks, onSelectTask }: GanttViewProps) {
     );
   }
 
-  // Calculate date range
+  // A due date is a calendar day (YYYY-MM-DD), which Date reads as midnight UTC.
+  // The whole chart is counted in UTC days, so that a day is the same day in
+  // every time zone and is always 24 hours long.
   const dates = tasksWithDates.map((t) => new Date(t.dueDate).getTime());
-  const minDate = new Date(Math.min(...dates));
-  const maxDate = new Date(Math.max(...dates));
 
   // Ensure at least 14-day range
-  const rangeStart = new Date(minDate);
-  rangeStart.setDate(rangeStart.getDate() - 3);
-  const rangeEnd = new Date(maxDate);
-  rangeEnd.setDate(rangeEnd.getDate() + 3);
-  const totalDays = Math.max(Math.ceil((rangeEnd.getTime() - rangeStart.getTime()) / (1000 * 60 * 60 * 24)), 14);
+  const rangeStart = Math.min(...dates) - 3 * DAY_MS;
+  const rangeEnd = Math.max(...dates) + 3 * DAY_MS;
+  const totalDays = Math.max(Math.ceil((rangeEnd - rangeStart) / DAY_MS), 14);
 
   // Generate day labels
   const dayLabels: string[] = [];
   for (let i = 0; i < totalDays; i++) {
-    const d = new Date(rangeStart);
-    d.setDate(d.getDate() + i);
-    dayLabels.push(`${d.getMonth() + 1}/${d.getDate()}`);
+    const d = new Date(rangeStart + i * DAY_MS);
+    dayLabels.push(`${d.getUTCMonth() + 1}/${d.getUTCDate()}`);
   }
 
   const getBarPosition = (dueDate: string) => {
     const due = new Date(dueDate).getTime();
-    const start = rangeStart.getTime();
     const dayWidth = 100 / totalDays;
-    const dayIndex = Math.floor((due - start) / (1000 * 60 * 60 * 24));
+    const dayIndex = Math.floor((due - rangeStart) / DAY_MS);
     // Bar spans 3 days before due date to due date
     const barStart = Math.max(0, dayIndex - 3);
     const barEnd = dayIndex + 1;

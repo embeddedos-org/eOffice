@@ -1,6 +1,47 @@
 import React, { useState, useRef, useCallback } from 'react';
 import type { Slide, SlideElement } from '../hooks/usePresentation';
 
+const BLOCK_TAG = /^(DIV|P|LI|UL|OL|DL|DT|DD|H[1-6]|BLOCKQUOTE|PRE|TABLE|TR|HR)$/;
+
+/**
+ * The text of an edited text box, with its line breaks. Enter puts the new line
+ * in a <div> (an empty one holds a <br>), which textContent joins to the line
+ * before it. innerText counts those empty lines twice.
+ */
+function typedText(box: HTMLElement): string {
+  let text = '';
+  let started = false;
+  let breakDue = false; // written only when something follows on the next line
+
+  const add = (part: string) => {
+    if (breakDue) text += '\n';
+    text += part;
+    started = true;
+    breakDue = false;
+  };
+  // A block is on lines of its own. Text that ends in a line break already ended its line.
+  const endLine = () => {
+    if (started && !text.endsWith('\n')) breakDue = true;
+  };
+  const walk = (parent: Node) => {
+    parent.childNodes.forEach((node) => {
+      if (node.nodeType === Node.TEXT_NODE) {
+        if (node.nodeValue) add(node.nodeValue);
+      } else if (node.nodeName === 'BR') {
+        add('');
+        breakDue = true;
+      } else {
+        const block = BLOCK_TAG.test(node.nodeName);
+        if (block) endLine();
+        walk(node);
+        if (block) endLine();
+      }
+    });
+  };
+  walk(box);
+  return text;
+}
+
 interface SlideCanvasProps {
   slide: Slide;
   selectedElementId: string | null;
@@ -151,7 +192,7 @@ export default function SlideCanvas({
                   contentEditable
                   suppressContentEditableWarning
                   onBlur={(e) =>
-                    onUpdateElement(el.id, { content: e.currentTarget.textContent || '' })
+                    onUpdateElement(el.id, { content: typedText(e.currentTarget) })
                   }
                   onMouseDown={(e) => e.stopPropagation()}
                   style={{ fontSize: '14px' }}

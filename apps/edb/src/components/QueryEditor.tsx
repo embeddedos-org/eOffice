@@ -14,6 +14,23 @@ const SQL_KEYWORDS = [
   'MAX', 'MIN', 'GROUP', 'HAVING', 'DISTINCT', 'BETWEEN', 'UNION', 'ALL',
 ];
 
+/**
+ * The queries the editor can run: SELECT columns FROM table, with an optional
+ * WHERE column = value. The value is 'text' or a number. The whole query has
+ * to match, so that no part of it is left out without a message.
+ */
+const SELECT_QUERY =
+  /^\s*SELECT(?:\s*(\*)\s*|\s+(\S.*?)\s+)FROM\s+(\w+)(?:\s+WHERE\s+(\w+)\s*=\s*(?:'([^']*)'|(-?\d+(?:\.\d+)?)))?\s*(?:;\s*)?$/is;
+
+/** Compare a cell, which holds text, with a number from a query. A blank cell is not 0. */
+function isNumber(cell: string | undefined, value: string): boolean {
+  const text = cell?.trim();
+  if (!text) return false;
+  // Number() rounds longer numbers, so two different ids could look the same.
+  if (Math.abs(Number(value)) > Number.MAX_SAFE_INTEGER) return text === value;
+  return Number(text) === Number(value);
+}
+
 function highlightSQL(sql: string): string {
   return sql.replace(/('[^']*')|(\b\d+\b)|(\b\w+\b)/g, (match, str, num, word) => {
     if (str) return `<span class="sql-string">${str}</span>`;
@@ -33,46 +50,48 @@ export default function QueryEditor({ tables }: QueryEditorProps) {
   const highlighted = useMemo(() => highlightSQL(query), [query]);
 
   const runQuery = () => {
-    const q = query.trim().toUpperCase();
-    setIsError(false);
-
-    if (q.startsWith('SELECT')) {
-      const match = query.match(/FROM\s+(\w+)/i);
-      const tableName = match?.[1];
-      const table = tables.find((t) => t.name === tableName);
-      if (!table) {
-        setIsError(true);
-        setResults(`Error: Table "${tableName || '?'}" not found.`);
-        return;
-      }
-
-      // Parse WHERE clause
-      let filteredRows = table.rows;
-      const whereMatch = query.match(/WHERE\s+(\w+)\s*=\s*'([^']*)'/i);
-      if (whereMatch) {
-        const [, col, val] = whereMatch;
-        filteredRows = filteredRows.filter((r) => r[col] === val);
-      }
-
-      // Parse column selection
-      const colMatch = query.match(/SELECT\s+(.+?)\s+FROM/i);
-      let selectedCols = table.columns;
-      if (colMatch && colMatch[1].trim() !== '*') {
-        const colNames = colMatch[1].split(',').map((c) => c.trim());
-        selectedCols = table.columns.filter((c) => colNames.includes(c.name));
-        if (selectedCols.length === 0) selectedCols = table.columns;
-      }
-
-      const header = selectedCols.map((c) => c.name.padEnd(15)).join(' | ');
-      const sep = selectedCols.map(() => '—'.repeat(15)).join('-+-');
-      const rows = filteredRows.map((r) =>
-        selectedCols.map((c) => (r[c.name] || '').padEnd(15)).join(' | ')
-      ).join('\n');
-      setResults(`${header}\n${sep}\n${rows}\n\n${filteredRows.length} row(s) returned.`);
-    } else {
+    const fail = (message: string) => {
       setIsError(true);
-      setResults('Only SELECT queries are supported in the demo query editor.');
+      setResults(message);
+    };
+
+    const match = query.match(SELECT_QUERY);
+    if (!match) {
+      fail('Only queries like SELECT id, name FROM users WHERE id = 1 are supported in the demo query editor.');
+      return;
     }
+    const [, star, colList, tableName, whereCol, whereText, whereNumber] = match;
+
+    const table = tables.find((t) => t.name === tableName);
+    if (!table) {
+      fail(`Error: Table "${tableName}" not found.`);
+      return;
+    }
+
+    const colNames = star
+      ? table.columns.map((c) => c.name)
+      : colList.split(',').map((c) => c.trim());
+    const unknownCol = [...colNames, ...(whereCol ? [whereCol] : [])]
+      .find((name) => !table.columns.some((c) => c.name === name));
+    if (unknownCol !== undefined) {
+      fail(`Error: Column "${unknownCol}" not found in table "${tableName}".`);
+      return;
+    }
+
+    let filteredRows = table.rows;
+    if (whereText !== undefined) {
+      filteredRows = filteredRows.filter((r) => r[whereCol] === whereText);
+    } else if (whereNumber !== undefined) {
+      filteredRows = filteredRows.filter((r) => isNumber(r[whereCol], whereNumber));
+    }
+
+    const header = colNames.map((name) => name.padEnd(15)).join(' | ');
+    const sep = colNames.map(() => '—'.repeat(15)).join('-+-');
+    const rows = filteredRows.map((r) =>
+      colNames.map((name) => (r[name] || '').padEnd(15)).join(' | ')
+    ).join('\n');
+    setIsError(false);
+    setResults(`${header}\n${sep}\n${rows}\n\n${filteredRows.length} row(s) returned.`);
   };
 
   return (

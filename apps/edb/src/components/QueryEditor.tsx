@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { sanitizeHtml } from '@eoffice/core';
+import { cellText } from '../hooks/useDatabase';
 import type { TableDef } from '../hooks/useDatabase';
 
 interface QueryEditorProps {
@@ -22,13 +23,17 @@ const SQL_KEYWORDS = [
 const SELECT_QUERY =
   /^\s*SELECT(?:\s*(\*)\s*|\s+(\S.*?)\s+)FROM\s+(\w+)(?:\s+WHERE\s+(\w+)\s*=\s*(?:'([^']*)'|(-?\d+(?:\.\d+)?)))?\s*(?:;\s*)?$/is;
 
-/** Compare a cell, which holds text, with a number from a query. A blank cell is not 0. */
-function isNumber(cell: string | undefined, value: string): boolean {
-  const text = cell?.trim();
-  if (!text) return false;
-  // Number() rounds longer numbers, so two different ids could look the same.
-  if (Math.abs(Number(value)) > Number.MAX_SAFE_INTEGER) return text === value;
-  return Number(text) === Number(value);
+/**
+ * One spelling for each decimal number, so that 2.50 and 2.5 are equal, or null
+ * for text that is not one. Number() would round long numbers and accept 0x10.
+ */
+function decimal(text: string): string | null {
+  const match = /^([+-]?)(?=\.?\d)(\d*)(?:\.(\d*))?$/.exec(text.trim());
+  if (!match) return null;
+  const whole = match[2].replace(/^0+/, '') || '0';
+  const fraction = (match[3] ?? '').replace(/(?<!0)0+$/, '');
+  const size = fraction ? `${whole}.${fraction}` : whole;
+  return match[1] === '-' && size !== '0' ? `-${size}` : size;
 }
 
 function highlightSQL(sql: string): string {
@@ -80,15 +85,16 @@ export default function QueryEditor({ tables }: QueryEditorProps) {
 
     let filteredRows = table.rows;
     if (whereText !== undefined) {
-      filteredRows = filteredRows.filter((r) => r[whereCol] === whereText);
+      filteredRows = filteredRows.filter((r) => cellText(r, whereCol) === whereText);
     } else if (whereNumber !== undefined) {
-      filteredRows = filteredRows.filter((r) => isNumber(r[whereCol], whereNumber));
+      const wanted = decimal(whereNumber);
+      filteredRows = filteredRows.filter((r) => decimal(cellText(r, whereCol)) === wanted);
     }
 
     const header = colNames.map((name) => name.padEnd(15)).join(' | ');
     const sep = colNames.map(() => '—'.repeat(15)).join('-+-');
     const rows = filteredRows.map((r) =>
-      colNames.map((name) => (r[name] || '').padEnd(15)).join(' | ')
+      colNames.map((name) => (cellText(r, name) || '').padEnd(15)).join(' | ')
     ).join('\n');
     setIsError(false);
     setResults(`${header}\n${sep}\n${rows}\n\n${filteredRows.length} row(s) returned.`);

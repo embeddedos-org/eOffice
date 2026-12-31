@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useDocumentStore } from '@store/documentStore';
@@ -162,7 +162,20 @@ export default function ImpressPage() {
   const [showAI, setShowAI] = useState(false);
   const [showProperties, setShowProperties] = useState(true);
   const [showNotes, setShowNotes] = useState(false);
-  const saveTimeoutRef = useRef<ReturnType<typeof setTimeout>>();
+  // The auto-save that has not run yet, with the presentation it belongs to.
+  const pendingSaveRef = useRef<{ id: string; slides: Slide[]; timer: ReturnType<typeof setTimeout> } | null>(null);
+
+  const takePendingSave = () => {
+    const pending = pendingSaveRef.current;
+    pendingSaveRef.current = null;
+    if (pending) clearTimeout(pending.timer);
+    return pending;
+  };
+
+  const storePendingSave = () => {
+    const pending = takePendingSave();
+    if (pending) saveDocument(pending.id, JSON.stringify({ slides: pending.slides }));
+  };
 
   useEffect(() => {
     if (id) {
@@ -171,7 +184,11 @@ export default function ImpressPage() {
         openDocument(id);
         try {
           const parsed = JSON.parse(doc.content);
-          if (parsed.slides) setPresentation(prev => ({ ...prev, slides: parsed.slides }));
+          if (parsed.slides) {
+            // A new document stores only a few slide fields, so fill in the others.
+            const slides: Slide[] = parsed.slides.map((slide: Partial<Slide>, i: number) => ({ ...createDefaultSlide(i), ...slide }));
+            setPresentation(prev => ({ ...prev, slides, currentSlideIndex: 0 }));
+          }
         } catch {
           // Malformed content: keep the current presentation as-is.
         }
@@ -182,61 +199,59 @@ export default function ImpressPage() {
       const newDoc = createDocument('impress');
       navigate(`/impress/${newDoc.id}`, { replace: true });
     }
+    // Another presentation is opened or the page is left: do not wait for the timer.
+    return storePendingSave;
   }, [id]);
 
   const currentSlide = presentation.slides[presentation.currentSlideIndex];
 
-  const updateSlide = useCallback((slideId: string, updates: Partial<Slide>) => {
-    setPresentation(prev => ({
-      ...prev,
-      slides: prev.slides.map(s => s.id === slideId ? { ...s, ...updates } : s)
+  // Show the changed slides and store them two seconds after the last change.
+  const editSlides = (slides: Slide[], currentSlideIndex = presentation.currentSlideIndex) => {
+    setPresentation(prev => ({ ...prev, slides, currentSlideIndex }));
+    takePendingSave();
+    if (currentDocument) {
+      pendingSaveRef.current = { id: currentDocument.id, slides, timer: setTimeout(storePendingSave, 2000) };
+    }
+  };
+
+  const updateSlide = (slideId: string, updates: Partial<Slide>) => {
+    editSlides(presentation.slides.map(s => s.id === slideId ? { ...s, ...updates } : s));
+  };
+
+  const updateElement = (slideId: string, elementId: string, updates: Partial<SlideElement>) => {
+    editSlides(presentation.slides.map(s => s.id !== slideId ? s : {
+      ...s,
+      elements: s.elements.map(el => el.id !== elementId ? el : { ...el, ...updates })
     }));
-    // Auto-save
-    clearTimeout(saveTimeoutRef.current);
-    saveTimeoutRef.current = setTimeout(() => {
-      if (currentDocument) {
-        saveDocument(currentDocument.id, JSON.stringify({ slides: presentation.slides }));
-      }
-    }, 2000);
-  }, [currentDocument, saveDocument, presentation.slides]);
+  };
 
-  const updateElement = useCallback((slideId: string, elementId: string, updates: Partial<SlideElement>) => {
-    setPresentation(prev => ({
-      ...prev,
-      slides: prev.slides.map(s => s.id !== slideId ? s : {
-        ...s,
-        elements: s.elements.map(el => el.id !== elementId ? el : { ...el, ...updates })
-      })
-    }));
-  }, []);
+  const addSlide = (afterIndex: number) => {
+    const slides = [...presentation.slides];
+    slides.splice(afterIndex + 1, 0, createDefaultSlide(slides.length));
+    editSlides(slides, afterIndex + 1);
+  };
 
-  const addSlide = useCallback((afterIndex?: number) => {
-    const newSlide = createDefaultSlide(presentation.slides.length);
-    setPresentation(prev => {
-      const newSlides = [...prev.slides];
-      const insertAt = afterIndex !== undefined ? afterIndex + 1 : prev.slides.length;
-      newSlides.splice(insertAt, 0, newSlide);
-      return { ...prev, slides: newSlides, currentSlideIndex: insertAt };
-    });
-  }, [presentation.slides.length]);
-
-  const deleteSlide = useCallback((index: number) => {
+  const deleteSlide = (index: number) => {
     if (presentation.slides.length <= 1) return;
-    setPresentation(prev => {
-      const newSlides = prev.slides.filter((_, i) => i !== index);
-      return { ...prev, slides: newSlides, currentSlideIndex: Math.min(prev.currentSlideIndex, newSlides.length - 1) };
-    });
-  }, [presentation.slides.length]);
+    const slides = presentation.slides.filter((_, i) => i !== index);
+    // Stay on the same slide when an earlier one is deleted.
+    const current = presentation.currentSlideIndex - (index < presentation.currentSlideIndex ? 1 : 0);
+    editSlides(slides, Math.min(current, slides.length - 1));
+  };
 
-  const duplicateSlide = useCallback((index: number) => {
+  const duplicateSlide = (index: number) => {
     const slide = presentation.slides[index];
-    const newSlide = { ...slide, id: `slide_${Date.now()}`, elements: slide.elements.map(el => ({ ...el, id: `el_${Date.now()}_${Math.random()}` })) };
-    setPresentation(prev => {
-      const newSlides = [...prev.slides];
-      newSlides.splice(index + 1, 0, newSlide);
-      return { ...prev, slides: newSlides, currentSlideIndex: index + 1 };
-    });
-  }, [presentation.slides]);
+    const slides = [...presentation.slides];
+    slides.splice(index + 1, 0, { ...slide, id: `slide_${Date.now()}`, elements: slide.elements.map(el => ({ ...el, id: `el_${Date.now()}_${Math.random()}` })) });
+    editSlides(slides, index + 1);
+  };
+
+  const moveSlide = (from: number, to: number) => {
+    const slides = [...presentation.slides];
+    const [moved] = slides.splice(from, 1);
+    slides.splice(to, 0, moved);
+    editSlides(slides, to);
+  };
 
   const startPresentation = () => {
     setPresentation(prev => ({ ...prev, isPresenting: true, currentSlideIndex: 0 }));
@@ -295,6 +310,7 @@ export default function ImpressPage() {
         document={currentDocument}
         onSave={() => {
           if (currentDocument) {
+            takePendingSave();
             saveDocument(currentDocument.id, JSON.stringify({ slides: presentation.slides }));
             toast.success('Saved!');
           }
@@ -312,14 +328,7 @@ export default function ImpressPage() {
           onAddSlide={addSlide}
           onDeleteSlide={deleteSlide}
           onDuplicateSlide={duplicateSlide}
-          onMoveSlide={(from, to) => {
-            setPresentation(prev => {
-              const newSlides = [...prev.slides];
-              const [removed] = newSlides.splice(from, 1);
-              newSlides.splice(to, 0, removed);
-              return { ...prev, slides: newSlides, currentSlideIndex: to };
-            });
-          }}
+          onMoveSlide={moveSlide}
         />
 
         {/* Canvas */}

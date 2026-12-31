@@ -50,6 +50,7 @@ function EdriveApp() {
         />
         {drive.selectedFile && (
           <FilePreview
+            key={drive.selectedFile.id}
             file={drive.selectedFile}
             formatSize={drive.formatSize}
             onGenerateShareLink={drive.generateShareLink}

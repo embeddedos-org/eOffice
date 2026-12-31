@@ -26,9 +26,29 @@ function StarRating({ value, onChange }: { value: number; onChange: (v: number) 
   );
 }
 
+/** Fields to show. An answer to a hidden field does not count for the fields that depend on it. */
+function getVisibleFields(
+  fields: FormField[],
+  values: Record<string, string>,
+  shouldShowField: FormPreviewProps['shouldShowField'],
+): FormField[] {
+  const byId = new Map(fields.map((f) => [f.id, f]));
+
+  // `path` stops fields that depend on each other from being followed forever.
+  const isVisible = (field: FormField, path: string[]): boolean => {
+    const source = field.conditional?.enabled ? byId.get(field.conditional.dependsOn) : undefined;
+    const sourceHidden = source && !path.includes(source.id) && !isVisible(source, [...path, source.id]);
+    return shouldShowField(field, sourceHidden ? { ...values, [source.id]: '' } : values);
+  };
+
+  return fields.filter((f) => isVisible(f, [f.id]));
+}
+
 export default function FormPreview({ title, fields, shouldShowField, onSubmit }: FormPreviewProps) {
   const [values, setValues] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
+
+  const visibleFields = getVisibleFields(fields, values, shouldShowField);
 
   const handleChange = (fieldId: string, value: string) => {
     setValues((prev) => ({ ...prev, [fieldId]: value }));
@@ -36,7 +56,11 @@ export default function FormPreview({ title, fields, shouldShowField, onSubmit }
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    onSubmit(values);
+    onSubmit(
+      Object.fromEntries(
+        visibleFields.filter((f) => f.id in values).map((f) => [f.id, values[f.id]]),
+      ),
+    );
     setSubmitted(true);
     setTimeout(() => setSubmitted(false), 3000);
     setValues({});
@@ -54,9 +78,7 @@ export default function FormPreview({ title, fields, shouldShowField, onSubmit }
           </div>
         )}
 
-        {fields.map((field) => {
-          if (!shouldShowField(field, values)) return null;
-
+        {visibleFields.map((field) => {
           return (
             <div key={field.id} className="form-preview-field">
               <div className="form-preview-label">

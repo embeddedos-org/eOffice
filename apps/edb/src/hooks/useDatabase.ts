@@ -78,6 +78,16 @@ function parseCSV(text: string): string[][] {
   return rows;
 }
 
+/** The text of a cell. A row only counts for the columns it holds itself, not for names every object has. */
+export function cellText(row: Record<string, string>, column: string): string {
+  return Object.prototype.hasOwnProperty.call(row, column) ? row[column] : '';
+}
+
+/** A row that holds every column itself, blank where there is no value, also for a column named __proto__. */
+function fullRow(columns: TableDef['columns'], data: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(columns.map((c) => [c.name, cellText(data, c.name)]));
+}
+
 export function useDatabase() {
   const [tables, setTables] = useState<TableDef[]>(SEED_TABLES);
   const [selectedTableId, setSelectedTableId] = useState<string | null>(SEED_TABLES[0]?.id ?? null);
@@ -103,9 +113,7 @@ export function useDatabase() {
   const insertRow = useCallback((tableId: string, data?: Record<string, string>) => {
     setTables((prev) => prev.map((t) => {
       if (t.id !== tableId) return t;
-      const row: Record<string, string> = data ? { ...data } : {};
-      if (!data) t.columns.forEach((c) => { row[c.name] = ''; });
-      return { ...t, rows: [...t.rows, row] };
+      return { ...t, rows: [...t.rows, fullRow(t.columns, data ?? {})] };
     }));
   }, []);
 
@@ -122,12 +130,8 @@ export function useDatabase() {
         }
       });
       // Parse rows
-      const newRows = [...t.rows];
-      for (const vals of records) {
-        const row: Record<string, string> = {};
-        headers.forEach((h, j) => { row[h] = vals[j] || ''; });
-        newRows.push(row);
-      }
+      const imported = records.map((vals) => Object.fromEntries(headers.map((h, j) => [h, vals[j] || ''])));
+      const newRows = [...t.rows, ...imported].map((row) => fullRow(newCols, row));
       return { ...t, columns: newCols, rows: newRows };
     }));
   }, []);

@@ -89,7 +89,12 @@ export function exportToXlsx(title: string, data: string[][]): void {
 // ─── PPTX Export (eSlides) ───
 
 export function exportToPptx(title: string, slides: Array<{ title: string; content: string }>): void {
-  // PowerPoint XML format
+  // PowerPoint XML format. A line break inside <a:t> is not shown, so every line is a paragraph.
+  const paragraphs = (text: string, runProps: string) =>
+    text
+      .split(/\r?\n/)
+      .map((line) => `<a:p><a:r><a:rPr ${runProps}/><a:t>${escXml(line)}</a:t></a:r></a:p>`)
+      .join('');
   const slideXml = slides.map((slide, i) => `
 <pkg:part pkg:name="/ppt/slides/slide${i + 1}.xml" pkg:contentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml">
 <pkg:xmlData>
@@ -97,8 +102,8 @@ export function exportToPptx(title: string, slides: Array<{ title: string; conte
   xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
 <p:cSld>
 <p:spTree>
-<p:sp><p:txBody><a:p><a:r><a:rPr lang="en-US" sz="2800" b="1"/><a:t>${escXml(slide.title)}</a:t></a:r></a:p></p:txBody></p:sp>
-<p:sp><p:txBody><a:p><a:r><a:rPr lang="en-US" sz="1800"/><a:t>${escXml(slide.content)}</a:t></a:r></a:p></p:txBody></p:sp>
+<p:sp><p:txBody>${paragraphs(slide.title, 'lang="en-US" sz="2800" b="1"')}</p:txBody></p:sp>
+<p:sp><p:txBody>${paragraphs(slide.content, 'lang="en-US" sz="1800"')}</p:txBody></p:sp>
 </p:spTree>
 </p:cSld>
 </p:sld>

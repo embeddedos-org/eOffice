@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import PresenterView from '../../../apps/eslides/src/components/PresenterView';
 import SlideCanvas from '../../../apps/eslides/src/components/SlideCanvas';
+import SlideList from '../../../apps/eslides/src/components/SlideList';
 import { usePresentation } from '../../../apps/eslides/src/hooks/usePresentation';
 
 /** The slide being edited, and the same slides as "Present" shows them. */
@@ -19,6 +20,7 @@ function Slides() {
         onUpdateSlideProps={pres.updateSlideProps}
       />
       <PresenterView slides={pres.slides} onExit={() => {}} />
+      <SlideList slides={pres.slides} currentIndex={0} onSelect={() => {}} onAdd={() => {}} onDuplicate={() => {}} onRemove={() => {}} />
     </>
   );
 }
@@ -70,11 +72,34 @@ describe('eSlides text box', () => {
     expect(presented()).toBe(text);
   });
 
+  it.each([
+    'address', 'article', 'aside', 'center', 'details', 'dir', 'fieldset', 'figcaption', 'figure', 'footer',
+    'form', 'header', 'hgroup', 'legend', 'main', 'menu', 'nav', 'search', 'section', 'summary',
+  ])('keeps a pasted <%s> on a line of its own', (tag) => {
+    type(`First<${tag}>Second</${tag}>Third`);
+    expect(presented()).toBe('First\nSecond\nThird');
+  });
+
+  // Chromium shows no extra line for these, so the saved text has none either.
+  it.each([
+    ['an empty paragraph', '<p>First</p><p></p><p>Second</p>', 'First\nSecond'],
+    ['one <br> at the end', 'First<br>', 'First'],
+  ])('adds no line for %s', (_name, html, text) => {
+    type(html);
+    expect(presented()).toBe(text);
+  });
+
   it('does not change the text when the box is left again without typing', () => {
     type('First<div><br></div><div>Second</div>');
     fireEvent.blur(box());
     fireEvent.blur(box());
     expect(presented()).toBe('First\n\nSecond');
+  });
+
+  it('shows the lines in the slide list', () => {
+    type('First<div>Second</div>');
+    const thumb = [...document.querySelectorAll<HTMLElement>('.slide-thumb-content span')].find((s) => s.textContent === 'First\nSecond');
+    expect(thumb?.style.whiteSpace).toBe('pre-wrap');
   });
 
   it('adds a line to text that already has several', () => {

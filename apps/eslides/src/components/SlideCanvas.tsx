@@ -1,7 +1,11 @@
 import React, { useState, useRef, useCallback } from 'react';
 import type { Slide, SlideElement } from '../hooks/usePresentation';
 
-const BLOCK_TAG = /^(DIV|P|LI|UL|OL|DL|DT|DD|H[1-6]|BLOCKQUOTE|PRE|TABLE|TR|HR)$/;
+// The elements a browser shows on lines of their own.
+const BLOCK_TAG = new RegExp(
+  '^(DIV|P|H[1-6]|HGROUP|BLOCKQUOTE|PRE|HR|CENTER|ADDRESS|UL|OL|LI|DL|DT|DD|MENU|DIR|TABLE|TR' +
+    '|ARTICLE|ASIDE|HEADER|FOOTER|MAIN|NAV|SEARCH|SECTION|FIGURE|FIGCAPTION|DETAILS|SUMMARY|FORM|FIELDSET|LEGEND)$'
+);
 
 /**
  * The text of an edited text box, with its line breaks. Enter puts the new line

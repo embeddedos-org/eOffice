@@ -50,7 +50,7 @@ export default function SlideList({
             <div className="slide-thumb-content">
               {slide.elements.length > 0
                 ? slide.elements.map((el) => (
-                    <span key={el.id} style={{ fontSize: 7 }}>
+                    <span key={el.id} style={{ fontSize: 7, whiteSpace: 'pre-wrap' }}>
                       {el.type === 'text' ? el.content.slice(0, 20) : '■'}
                     </span>
                   ))

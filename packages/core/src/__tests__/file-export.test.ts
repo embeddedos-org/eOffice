@@ -361,6 +361,13 @@ describe('File Export — exportToPptx', () => {
     expect(blobContent).toContain('My slide body text');
   });
 
+  it('writes every line of a slide as its own paragraph', () => {
+    exportToPptx('Pres', [{ title: 'Top\nBottom', content: 'First\n\nA & B\r\nLast' }]);
+    const blobContent = (mockBlob.mock.calls[0][0] as string[]).join('');
+    const lines = [...blobContent.matchAll(/<a:p>.*?<a:t>([^]*?)<\/a:t>.*?<\/a:p>/g)].map((m) => m[1]);
+    expect(lines).toEqual(['Top', 'Bottom', 'First', '', 'A &amp; B', 'Last']);
+  });
+
   it('handles multiple slides', () => {
     exportToPptx('Pres', [
       { title: 'Slide 1', content: 'Content 1' },

@@ -1,10 +1,24 @@
 name: CodeQL Analysis
 
+# CodeQL code scanning for this repository. governance/workflows.json in
+# embeddedos-org/.github limits this repository to a fixed set of workflow
+# files; add a job to an existing file instead of adding a file.
+#
+# Pull requests get CodeQL only after an approving review (the 'approval'
+# job, reusable-approval-gate.yml in embeddedos-org/.github); the approval
+# itself (pull_request_review) starts the analysis. Push and schedule runs
+# are not gated.
+
 on:
   push:
     branches: [master, main]
   pull_request:
     branches: [master, main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  # pull_request_review has no branch filter; 'analyze' checks the base
+  # branch itself so it keeps the pull_request branch list above.
+  pull_request_review:
+    types: [submitted, dismissed]
   schedule:
     - cron: '0 6 * * 1'
 
@@ -12,11 +26,46 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # The group this file always had, plus: a review that is not an approval
+  # starts a run whose jobs all skip; give it its own group so it never
+  # cancels an analysis that is in progress.
+  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'pull_request_review' && github.event.review.state != 'approved' && format('-review-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 jobs:
+  # CI/CD gate: 'true' for every non-pull-request event, and for a pull
+  # request with an approving review.
+  approval:
+    # 'dismissed' is here so that dismissing a blocking review re-runs the
+    # gate: the gate re-reads the pull request's reviews from the API, so it
+    # is the event, not the payload, that was missing (eOffice#139 review).
+    if: >-
+      github.event_name != 'pull_request_review'
+      || github.event.review.state == 'approved'
+      || github.event.action == 'dismissed'
+    # The gate reads the pull request's reviews; a called workflow cannot
+    # have more permissions than its caller grants.
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: embeddedos-org/.github/.github/workflows/reusable-approval-gate.yml@master
+
   analyze:
+    needs: approval
+    # Fork pull requests are excluded. GitHub gives GITHUB_TOKEN read-only
+    # permissions for pull requests from forks, for pull_request_review as
+    # well as pull_request (docs, "Events that trigger workflows", under
+    # pull_request_review: "The GITHUB_TOKEN has read-only permissions in
+    # pull requests from forked repositories"). The security-events: write
+    # below therefore cannot be granted, and codeql-action/analyze fails
+    # uploading its SARIF rather than reporting anything. Fork code is still
+    # scanned by the push run on master once it merges.
+    if: >-
+      needs.approval.outputs.approved == 'true'
+      && (github.event_name == 'push' || github.event_name == 'schedule'
+      || github.event.pull_request.head.repo.full_name == github.repository)
+      && (github.event_name != 'pull_request_review'
+      || contains(fromJSON('["master","main"]'), github.event.pull_request.base.ref))
     runs-on: ubuntu-latest
     permissions:
       security-events: write
